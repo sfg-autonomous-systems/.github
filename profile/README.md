@@ -1,18 +1,8 @@
 # Smart Factory Grids - Autonomous Systems
 
-Welcome to the central GitHub organization for [**Autonomous Systems**](https://www.hs-esslingen.de/en/research/projects/smart-factory-grids-dfg-forschungsimpuls/research-units-and-research-topics/research-unit-2) within the [Smart Factory Grids (SFG) DFG project](https://www.hs-esslingen.de/en/research/projects/smart-factory-grids-dfg-forschungsimpuls).
+Welcome to the GitHub organization for [**Autonomous Systems**](https://www.hs-esslingen.de/en/research/projects/smart-factory-grids-dfg-forschungsimpuls/research-units-and-research-topics/research-unit-2) within the [Smart Factory Grids (SFG) DFG project](https://www.hs-esslingen.de/en/research/projects/smart-factory-grids-dfg-forschungsimpuls). 
 
-## Organization Structure
-
-All of our code lives in this organization. To keep published research and exploratory student work cleanly separated, every repository is assigned one of two tiers:
-
-### Stable
-
-Publication-ready research, hardware-specific deployments, and shared infrastructure. This includes the official repositories that accompany our published papers, our hardware-agnostic core frameworks, and our reference agent implementations (e.g. [`sfg_agent_common`](https://github.com/sfg-autonomous-systems/sfg_agent_common) or [`sfg_go2`](https://github.com/sfg-autonomous-systems/sfg_go2)), as well as pre-compiled Debian packages for these projects in our [**official APT repository**](https://sfg-autonomous-systems.github.io/sfg_apt_repo/). Changes to the main branches of stable repositories require a reviewed pull request.
-
-### Sandbox
-
-Student projects, experimental code, and early-stage research. Sandbox repositories are usually private. Successful prototypes are promoted to stable once they meet our standards.
+Here you can find the official repositories that accompany our published papers, our hardware-agnostic core frameworks, shared infrastructure, and reference agent implementations (e.g. [`sfg_agent_common`](https://github.com/sfg-autonomous-systems/sfg_agent_common) or [`sfg_go2`](https://github.com/sfg-autonomous-systems/sfg_go2)), as well as student projects, experimental code, and early-stage research. Pre-compiled Debian packages for our core projects are available via our [**official APT repository**](https://sfg-autonomous-systems.github.io/sfg_apt_repo/).
 
 ## How to Contribute
 
