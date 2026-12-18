@@ -13,6 +13,7 @@ LANGUAGE_SETUPS_FILE = INSTALL_PREFIX / "share" / "language-setups.jsonc"
 CONFIG_DIRECTORY = INSTALL_PREFIX / "share" / "config"
 DOCS_DIRECTORY = INSTALL_PREFIX / "share" / "docs"
 DPRINT_BINARY = INSTALL_PREFIX / "bin" / "dprint"
+RUMDL_BINARY = INSTALL_PREFIX / "bin" / "rumdl"
 
 # Links in the docs to repository files that are not installed point here.
 REPOSITORY_URL = "https://github.com/sfg-autonomous-systems/.github/blob/main"
