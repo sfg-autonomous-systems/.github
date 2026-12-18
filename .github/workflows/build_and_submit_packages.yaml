@@ -12,6 +12,7 @@ on:
     paths:
       - .github/workflows/build_and_submit_packages.yaml
       - contributing/config/**
+      - contributing/**/*.md
       - scripts/build_contribution_tooling_package
       - src/sfg-contribution-tooling/**
       - src/sfg-contribution-tooling-tools.toml
