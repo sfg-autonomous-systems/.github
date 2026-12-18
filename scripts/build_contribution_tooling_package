@@ -21,7 +21,8 @@ import tomllib
 PACKAGE_NAME = "sfg-contribution-tooling"
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 PACKAGE_SOURCE = REPOSITORY_ROOT / "src" / PACKAGE_NAME
-CONFIG_DIRECTORY = REPOSITORY_ROOT / "contributing" / "config"
+CONTRIBUTING_DIRECTORY = REPOSITORY_ROOT / "contributing"
+CONFIG_DIRECTORY = CONTRIBUTING_DIRECTORY / "config"
 TOOLS_FILE = REPOSITORY_ROOT / "src" / f"{PACKAGE_NAME}-tools.toml"
 INSTALL_PREFIX = Path("opt") / PACKAGE_NAME
 DOC_DIRECTORY = Path("usr") / "share" / "doc" / PACKAGE_NAME
@@ -153,6 +154,26 @@ def download_plugin(plugin: DprintPlugin, staging_directory: Path) -> None:
     target.write_bytes(content)
 
 
+def copy_docs(staging_directory: Path) -> None:
+    """Copy the guides of the contribution guidelines, keeping their directories.
+
+    The configuration files are installed on their own, so the guides are all Markdown
+    files of the contributing directory outside its config directory.
+
+    Args:
+        staging_directory: Root of the package being built.
+    """
+    docs_directory = staging_directory / INSTALL_PREFIX / "share" / "docs"
+
+    for filepath in sorted(CONTRIBUTING_DIRECTORY.rglob("*.md")):
+        if filepath.is_relative_to(CONFIG_DIRECTORY):
+            continue
+
+        destination = docs_directory / filepath.relative_to(CONTRIBUTING_DIRECTORY)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(filepath, destination)
+
+
 def write_control(
     pins: list[Pin],
     plugins: list[DprintPlugin],
@@ -265,6 +286,7 @@ def main() -> None:
         shutil.copytree(
             CONFIG_DIRECTORY, staging_directory / INSTALL_PREFIX / "share" / "config"
         )
+        copy_docs(staging_directory)
         write_control(pins, plugins, architecture, staging_directory)
         normalize_permissions(staging_directory)
 
