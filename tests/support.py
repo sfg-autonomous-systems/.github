@@ -13,6 +13,7 @@ from typing import Any
 PROGRAM_NAME = "sfg-contribution-tooling"
 INSTALL_PREFIX = Path("/opt/sfg-contribution-tooling")
 CONFIG_DIRECTORY = INSTALL_PREFIX / "share" / "config"
+REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 
 
 class CliTestCase(unittest.TestCase):
