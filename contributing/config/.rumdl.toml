@@ -14,5 +14,11 @@ extend-enable = [
 [MD033]
 allowed-elements = ["no-markdown-equivalent"] # Allow HTML that has no Markdown equivalent.
 
+[MD058]
+list-items = false # Keep lists with tables tight, as blank lines around a table make the list loose.
+
 [MD059]
 prohibited-texts = ["click here", "link", "more"] # Allow "here" as link text.
+
+[MD076]
+allow-loose-continuation = true # Keep lists with code blocks tight.

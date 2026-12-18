@@ -28,7 +28,7 @@ version = "0.17.2"
 binary = "ruff-*.data/scripts/ruff"
 
 [rumdl]
-version = "0.3.2"
+version = "0.4.2"
 binary = "rumdl-*.data/scripts/rumdl"
 
 # shellcheck-py has no wheel for arm64. Its source distribution downloads the upstream binary and
