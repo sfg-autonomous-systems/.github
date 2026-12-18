@@ -1,6 +1,6 @@
 # Smart Factory Grids - Autonomous Systems
 
-Welcome to the GitHub organization for [**Autonomous Systems**](https://www.hs-esslingen.de/en/research/projects/smart-factory-grids-dfg-forschungsimpuls/research-units-and-research-topics/research-unit-2) within the [Smart Factory Grids (SFG) DFG project](https://www.hs-esslingen.de/en/research/projects/smart-factory-grids-dfg-forschungsimpuls). 
+Welcome to the GitHub organization for [**Autonomous Systems**](https://www.hs-esslingen.de/en/research/projects/smart-factory-grids-dfg-forschungsimpuls/research-units-and-research-topics/research-unit-2) within the [Smart Factory Grids (SFG) DFG project](https://www.hs-esslingen.de/en/research/projects/smart-factory-grids-dfg-forschungsimpuls).
 
 Here you can find the official repositories that accompany our published papers, our hardware-agnostic core frameworks, shared infrastructure, and reference agent implementations (e.g. [`sfg_agent_common`](https://github.com/sfg-autonomous-systems/sfg_agent_common) or [`sfg_go2`](https://github.com/sfg-autonomous-systems/sfg_go2)), as well as student projects, experimental code, and early-stage research. Pre-compiled Debian packages for our core projects are available via our [**official APT repository**](https://sfg-autonomous-systems.github.io/sfg_apt_repo/).
 
