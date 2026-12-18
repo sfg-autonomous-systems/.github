@@ -1,4 +1,4 @@
-"""Update suite: merging settings into existing VS Code files, or only checking."""
+"""Update suite: Merging settings into existing VS Code files, or only checking."""
 
 from __future__ import annotations
 
@@ -11,9 +11,9 @@ from tests.support import CliTestCase
 # Comment markers inside strings must not be mistaken for comments.
 SETTINGS_WITH_COMMENTS = textwrap.dedent("""\
     {
-        // Line comment with "quotes" and /* a block marker
+        // Line comment with "quotes" and /* a block marker.
         "editor.formatOnSave": true, /* Block comment
-        over two lines */
+        over two lines. */
         "[cmake]": {
             "editor.defaultFormatter": "josetr.cmake-language-support-vscode",
         },
@@ -47,7 +47,7 @@ class UpdateTest(CliTestCase):
         )
         self.run_cli("update", ".vscode/settings.json", "--check")
 
-    def test_update_rerun_changes_nothing(self) -> None:
+    def test_update_is_idempotent(self) -> None:
         """A second update prints nothing and leaves the file unchanged."""
         self.settings_file.write_text('{"editor.formatOnSave": false}\n')
         self.run_cli("update", ".vscode/settings.json")
