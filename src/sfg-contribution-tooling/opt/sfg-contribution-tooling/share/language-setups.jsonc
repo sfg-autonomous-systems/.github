@@ -218,6 +218,14 @@
                     "dprint.dprint"
                 ],
                 "settings": {
+                    "files.associations": {
+                        "*.urdf": "xml",
+                        "*.xacro": "xml",
+                        "*.srdf": "xml",
+                        "*.sdf": "xml",
+                        "*.world": "xml",
+                        "*.launch": "xml"
+                    },
                     "dprint.path": "/opt/sfg-contribution-tooling/bin/dprint",
                     "[xml]": {
                         "editor.defaultFormatter": "dprint.dprint"

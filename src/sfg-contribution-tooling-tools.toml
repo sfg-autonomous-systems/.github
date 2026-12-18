@@ -70,9 +70,9 @@ url = "https://plugins.dprint.dev/toml-{version}.wasm"
 sha256 = "776e088ed4255a51a80e3640e5fd20b15661147e86df3e99611aaa37e9c59852"
 
 [dprint-plugins.xml]
-version = "0.27.6"
+version = "0.28.0"
 url = "https://plugins.dprint.dev/g-plane/markup_fmt-v{version}.wasm"
-sha256 = "93dd0c870b60431ceea59f055792fee4a353868223c813d3a44414b31d1df602"
+sha256 = "7d6dd96f55414ebef9ba1cada52d3ab6889166f3de87610136e8c7955b162cf7"
 
 [dprint-plugins.yaml]
 version = "0.6.0"

@@ -3,7 +3,15 @@
         "indentWidth": 4 // Match the VS Code default.
     },
     "markup": {
-        "associations": ["!**/*", "**/*.xml"] // Only XML, not HTML and its template languages.
+        "associations": ["!**/*", "**/*.{xml,urdf,xacro,srdf,sdf,world,launch}"], // Only XML, not HTML and its template languages.
+        "extensions": { // Format ROS robot description, simulation and launch files as XML.
+            "urdf": "xml",
+            "xacro": "xml",
+            "srdf": "xml",
+            "sdf": "xml",
+            "world": "xml",
+            "launch": "xml"
+        }
     },
     "toml": {
         "indentWidth": 4 // Match the indentation of other languages.
