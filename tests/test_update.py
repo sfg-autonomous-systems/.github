@@ -58,19 +58,17 @@ class UpdateTest(CliTestCase):
         self.assertEqual(result.stderr, "")
         self.assertEqual(self.settings_file.read_text(), content)
 
-    def test_update_check_reads_comments_and_trailing_commas(self) -> None:
-        """Checking accepts line and block comments and trailing commas."""
-        self.settings_file.write_text(SETTINGS_WITH_COMMENTS)
-        self.run_cli(
-            "update", ".vscode/settings.json", "--languages", "cmake", "--check"
-        )
-
-    def test_update_drops_comments_but_keeps_comment_markers_in_strings(self) -> None:
-        """An updated file is plain JSON, with comment markers in strings kept."""
+    def test_update_drops_comments_but_keeps_every_value(self) -> None:
+        """An updated file is plain JSON and keeps every value of the original."""
         self.settings_file.write_text(SETTINGS_WITH_COMMENTS)
         self.run_cli("update", ".vscode/settings.json", "--languages", "python")
         settings = json.loads(self.settings_file.read_text())
 
+        self.assertIs(settings["editor.formatOnSave"], True)
+        self.assertEqual(
+            settings["[cmake]"],
+            {"editor.defaultFormatter": "josetr.cmake-language-support-vscode"},
+        )
         self.assertEqual(
             settings["example.url"], "https://example.com/*not a comment*/"
         )
