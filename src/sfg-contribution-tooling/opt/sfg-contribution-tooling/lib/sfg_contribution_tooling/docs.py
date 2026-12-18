@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import json
 import posixpath
-import re
-from typing import TYPE_CHECKING
+import subprocess
+from typing import TYPE_CHECKING, Any
 
 from sfg_contribution_tooling import constants
 from sfg_contribution_tooling.errors import Error
@@ -45,6 +46,17 @@ class Docs:
         """
         return relative_path.removesuffix(".md").replace("_", "-")
 
+    def get_relative_path(self, topic: str) -> str:
+        """Get the path of a guide relative to the docs directory.
+
+        Args:
+            topic: Topic of the guide.
+
+        Returns:
+            The path, with forward slashes.
+        """
+        return self._relative_paths[topic]
+
     def get_title(self, topic: str) -> str:
         """Get the first level-one heading of a guide.
 
@@ -54,8 +66,8 @@ class Docs:
         Returns:
             The heading without its marker, or the topic if the guide has none.
         """
-        for line, is_code in _split_code(self._read(topic)):
-            if not is_code and line.startswith("# "):
+        for line in self._read(topic).splitlines():
+            if line.startswith("# "):
                 return line.removeprefix("# ").strip()
 
         return topic
@@ -70,20 +82,10 @@ class Docs:
             The guide with its links written as plain text.
 
         Raises:
-            Error: If an omit guard of the guide is not closed or not opened.
+            Error: If an omit guard of the guide is not closed or not opened, or if
+                rumdl fails.
         """
         return _Renderer(self, topic).render(self._read(topic))
-
-    def get_relative_path(self, topic: str) -> str:
-        """Get the path of a guide relative to the docs directory.
-
-        Args:
-            topic: Topic of the guide.
-
-        Returns:
-            The path, with forward slashes.
-        """
-        return self._relative_paths[topic]
 
     def _read(self, topic: str) -> str:
         return (self._directory / self._relative_paths[topic]).read_text(
@@ -104,41 +106,14 @@ _INSTALLED_REPOSITORY_DIRECTORIES = {
     ),
 }
 
-_FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
-_DEFINITION = re.compile(
-    r" {0,3}\[(?P<label>[^\]]+)\]:\s*(?P<destination><[^>]*>|\S+)"
-    r"(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\s*"
-)
-_CODE_SPAN = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)")
-_TOKEN = re.compile(r"\x00(\d+)\x00")
-_SCHEME = re.compile(r"[a-zA-Z][a-zA-Z0-9+.-]*:")
-
-# The target of an image only matters when rendered, so it is not captured.
-_IMAGE_TARGET = r"(?:\([^)]*\)|\[[^\]]*\])"
-_LINK_TARGET = (
-    r"(?:\(\s*(?P<destination><[^>]*>|[^\s()]+)(?:\s+(?:\"[^\"]*\"|'[^']*'))?\s*\)"
-    r"|\[(?P<label>[^\]]*)\])"
-)
-_LINKED_IMAGE = re.compile(
-    r"\[!\[(?P<text>[^\]]*)\]" + _IMAGE_TARGET + r"\]" + _LINK_TARGET
-)
-_IMAGE = re.compile(r"!\[(?P<text>[^\]]*)\]" + _IMAGE_TARGET)
-_LINK = re.compile(r"\[(?P<text>[^\]]*)\]" + _LINK_TARGET)
-_SHORTCUT_LINK = re.compile(r"\[(?P<text>[^\]]+)\](?![(\[:])")
-_AUTOLINK = re.compile(r"<(?P<url>[a-zA-Z][a-zA-Z0-9+.-]*:[^\s<>]*)>")
-_BARE_URL = re.compile(r"(?<![\w/\"])https?://[^\s<>]*[^\s<>.,:;!?'\")\]]")
-
-_TABLE_DELIMITER_ROW = re.compile(r"\s*\|(?:\s*:?-+:?\s*\|)+\s*")
-_TABLE_CELL_SEPARATOR = re.compile(r"(?<!\\)\|")
-
 
 class _Renderer:
-    """Writes the links of one guide as plain text and aligns its tables.
+    """Writes the links of one guide as plain text, parsing the guide with rumdl.
 
-    A link becomes "text (target)", or the quoted target alone if it has no other
-    text. The target is the docs command of another guide, the path of an installed
-    file, or a URL. Links to sections of the same guide keep only their text, and
-    images only their alt text.
+    A link becomes "text (target)", or the quoted target alone if its text is the
+    target. The target is the docs command of another guide, the path of an
+    installed file or a URL. Links to sections of the same guide keep only their
+    text, and images only their alt text.
     """
 
     def __init__(self, docs: Docs, topic: str) -> None:
@@ -148,101 +123,107 @@ class _Renderer:
         self._repository_path = (
             f"{_DOCS_REPOSITORY_DIRECTORY}/{docs.get_relative_path(topic)}"
         )
-        self._definitions: dict[str, str] = {}
-        self._tokens: list[str] = []
 
     def render(self, text: str) -> str:
-        lines = self._omit(_split_code(text))
-        lines = self._remove_definitions(lines)
-        lines = [
-            (line if is_code else self._rewrite_links(line), is_code)
-            for line, is_code in lines
-        ]
-        lines = _align_tables(lines)
-        return "\n".join(_collapse_blank_lines(lines)) + "\n"
+        text = self._omit(text)
+        # Turns reference links, autolinks and bare URLs into inline links, so that
+        # only those are left to rewrite.
+        text = _run_rumdl(
+            "fmt",
+            text,
+            ["MD034", "MD054"],
+            [
+                "MD054.full=false",
+                "MD054.collapsed=false",
+                "MD054.shortcut=false",
+                "MD054.autolink=false",
+            ],
+        )
+        # With inline links forbidden as well, rumdl reports the range of each.
+        text = self._rewrite_links(
+            text,
+            _check_with_rumdl(
+                text, "MD054", ["MD054.inline=false", "MD054.url-inline=false"]
+            ),
+        )
+        # Only checked now, as rumdl takes link text like [CMake] for a use of the
+        # definition [cmake].
+        unused_definitions = _check_with_rumdl(text, "MD053", [])
+        text = _remove_lines(text, {warning["line"] for warning in unused_definitions})
+        # Collapses the blank lines left behind and aligns the tables, as rewritten
+        # links change the widths of their cells.
+        return _run_rumdl(
+            "fmt", text, ["MD012", "MD047", "MD060"], ['MD060.style="aligned"']
+        )
 
-    def _omit(self, lines: list[tuple[str, bool]]) -> list[tuple[str, bool]]:
-        kept: list[tuple[str, bool]] = []
+    def _omit(self, text: str) -> str:
+        kept: list[str] = []
         is_omitting = False
 
-        for line, is_code in lines:
-            if not is_code and line.strip() == _OMIT_START:
+        for line in text.splitlines(keepends=True):
+            if line.strip() == _OMIT_START:
                 if is_omitting:
                     raise Error(f"{self._topic}: '{_OMIT_START}' is already open")
 
                 is_omitting = True
-            elif not is_code and line.strip() == _OMIT_END:
+            elif line.strip() == _OMIT_END:
                 if not is_omitting:
                     raise Error(f"{self._topic}: '{_OMIT_END}' has no '{_OMIT_START}'")
 
                 is_omitting = False
             elif not is_omitting:
-                kept.append((line, is_code))
+                kept.append(line)
 
         if is_omitting:
             raise Error(f"{self._topic}: '{_OMIT_START}' has no '{_OMIT_END}'")
 
-        return kept
+        return "".join(kept)
 
-    def _remove_definitions(
-        self, lines: list[tuple[str, bool]]
-    ) -> list[tuple[str, bool]]:
-        kept: list[tuple[str, bool]] = []
+    def _rewrite_links(self, text: str, warnings: list[dict[str, Any]]) -> str:
+        """Rewrite the links that rumdl reported with their range.
 
-        for line, is_code in lines:
-            match = None if is_code else _DEFINITION.fullmatch(line)
+        A link containing an image is reported without a range and stays unchanged.
 
-            if match is None:
-                kept.append((line, is_code))
-            else:
-                # Like in CommonMark, the first definition of a label wins.
-                self._definitions.setdefault(
-                    match["label"].casefold(), match["destination"]
-                )
+        Args:
+            text: The guide, with only inline links.
+            warnings: The warnings of rumdl.
 
-        return kept
+        Returns:
+            The guide with the reported links rewritten.
+        """
+        ranges = [
+            (warning["fix"]["range"]["start"], warning["fix"]["range"]["end"])
+            for warning in warnings
+            if "fix" in warning
+        ]
+        # The ranges count bytes, and rewriting from the end keeps those before valid.
+        data = text.encode()
 
-    def _rewrite_links(self, line: str) -> str:
-        self._tokens = []
-        # Hides code spans, so that nothing inside them is taken for a link, and
-        # hides each rewritten link, so that its target is not taken for a bare URL.
-        line = _CODE_SPAN.sub(lambda match: self._hide(match[0]), line)
-        line = _LINKED_IMAGE.sub(self._replace_link, line)
-        line = _IMAGE.sub(lambda match: self._hide(match["text"]), line)
-        line = _LINK.sub(self._replace_link, line)
-        line = _SHORTCUT_LINK.sub(self._replace_shortcut_link, line)
-        line = _AUTOLINK.sub(lambda match: self._hide(f'"{match["url"]}"'), line)
-        line = _BARE_URL.sub(lambda match: self._hide(f'"{match[0]}"'), line)
+        for start, end in sorted(ranges, reverse=True):
+            link = self._rewrite_link(data[start:end].decode())
+            data = data[:start] + link.encode() + data[end:]
 
-        # A hidden link can contain hidden code spans, so this restores in rounds.
-        while _TOKEN.search(line):
-            line = _TOKEN.sub(lambda match: self._tokens[int(match[1])], line)
+        return data.decode()
 
-        return line
+    def _rewrite_link(self, link: str) -> str:
+        """Rewrite an inline link or image.
 
-    def _hide(self, text: str) -> str:
-        self._tokens.append(text)
-        return f"\x00{len(self._tokens) - 1}\x00"
+        Args:
+            link: The link, "[text](destination)" with an optional title, or the
+                image, "![alt](source)".
 
-    def _replace_link(self, match: re.Match[str]) -> str:
-        text = match["text"]
-        destination = match["destination"]
+        Returns:
+            The link as plain text, or the alt text of the image.
+        """
+        # The destination cannot contain "](", the text can, e.g. in a code span.
+        text, _, destination = (
+            link.removeprefix("!").removeprefix("[").removesuffix(")").rpartition("](")
+        )
 
-        if destination is None:
-            destination = self._definitions.get((match["label"] or text).casefold())
+        if link.startswith("!"):
+            return text
 
-            if destination is None:
-                return match[0]
-
-        return self._hide(_format_link(text, self._resolve(destination)))
-
-    def _replace_shortcut_link(self, match: re.Match[str]) -> str:
-        destination = self._definitions.get(match["text"].casefold())
-
-        if destination is None:
-            return match[0]
-
-        return self._hide(_format_link(match["text"], self._resolve(destination)))
+        return _format_link(text, self._resolve(_strip_title(destination)))
 
     def _resolve(self, destination: str) -> str | None:
         """Get the target of a link destination.
@@ -251,11 +232,9 @@ class _Renderer:
             destination: Destination of the link, absolute or relative to the guide.
 
         Returns:
-            The target, or None for a section of the same guide.
+            The target, or None for a section of the same guide or no destination.
         """
-        destination = destination.removeprefix("<").removesuffix(">")
-
-        if _SCHEME.match(destination):
+        if "://" in destination or destination.startswith("mailto:"):
             return destination
 
         path, _, fragment = destination.partition("#")
@@ -287,39 +266,81 @@ class _Renderer:
         return f"{url}#{fragment}" if fragment else url
 
 
-def _split_code(text: str) -> list[tuple[str, bool]]:
-    """Split Markdown into lines, marking those of fenced code blocks.
+def _run_rumdl(
+    command: str,
+    text: str,
+    rules: list[str],
+    options: list[str],
+    extra_args: list[str] | None = None,
+) -> str:
+    """Run the shipped rumdl on Markdown, ignoring any rumdl configuration around.
+
+    Args:
+        command: Either "fmt", which prints the fixed Markdown, or "check".
+        text: The Markdown.
+        rules: The only rules to run.
+        options: Options of the rules, e.g. "MD054.full=false".
+        extra_args: Further arguments.
+
+    Returns:
+        The output of rumdl.
+
+    Raises:
+        Error: If rumdl fails.
+    """
+    args = [
+        str(constants.RUMDL_BINARY),
+        command,
+        "--stdin",
+        "--no-config",
+        "--enable",
+        ",".join(rules),
+    ]
+
+    for option in options:
+        args += ["--config", option]
+
+    result = subprocess.run(
+        [*args, *(extra_args or [])],
+        input=text,
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
+    )
+
+    # Only the check exits with status 1, if it reports anything.
+    if result.returncode not in ((0, 1) if command == "check" else (0,)):
+        raise Error(f"rumdl failed with status {result.returncode}: {result.stderr}")
+
+    return result.stdout
+
+
+def _check_with_rumdl(text: str, rule: str, options: list[str]) -> list[dict[str, Any]]:
+    """Check Markdown with one rule of the shipped rumdl.
 
     Args:
         text: The Markdown.
+        rule: The rule.
+        options: Options of the rule.
 
     Returns:
-        Each line, and whether it belongs to a fenced code block, fences included.
+        The warnings, as rumdl writes them in JSON.
+
+    Raises:
+        Error: If rumdl fails.
     """
-    lines: list[tuple[str, bool]] = []
-    fence = ""
+    return json.loads(
+        _run_rumdl("check", text, [rule], options, ["--output-format", "json"])
+    )
 
-    for line in text.splitlines():
-        match = _FENCE.match(line)
 
-        if fence:
-            lines.append((line, True))
+def _strip_title(destination: str) -> str:
+    destination = destination.strip()
 
-            # A closing fence is at least as long as the opening one and has no info.
-            if (
-                match
-                and match[1][0] == fence[0]
-                and len(match[1]) >= len(fence)
-                and not line.strip().lstrip(fence[0])
-            ):
-                fence = ""
-        elif match:
-            fence = match[1]
-            lines.append((line, True))
-        else:
-            lines.append((line, False))
+    if destination.startswith("<"):
+        return destination[1:].partition(">")[0]
 
-    return lines
+    return destination.split(maxsplit=1)[0] if destination else ""
 
 
 def _format_link(text: str, target: str | None) -> str:
@@ -332,106 +353,9 @@ def _format_link(text: str, target: str | None) -> str:
     return f"{text} ({target})"
 
 
-def _align_tables(lines: list[tuple[str, bool]]) -> list[tuple[str, bool]]:
-    """Pad the cells of each table, as rewritten links change their widths.
-
-    Args:
-        lines: Each line, and whether it belongs to a fenced code block.
-
-    Returns:
-        The lines with aligned tables.
-    """
-    aligned: list[tuple[str, bool]] = []
-    index = 0
-
-    while index < len(lines):
-        line, is_code = lines[index]
-        is_table = (
-            not is_code
-            and line.lstrip().startswith("|")
-            and index + 1 < len(lines)
-            and not lines[index + 1][1]
-            and _TABLE_DELIMITER_ROW.fullmatch(lines[index + 1][0]) is not None
-        )
-
-        if not is_table:
-            aligned.append((line, is_code))
-            index += 1
-            continue
-
-        end = index + 2
-
-        while (
-            end < len(lines)
-            and not lines[end][1]
-            and lines[end][0].lstrip().startswith("|")
-        ):
-            end += 1
-
-        aligned.extend(
-            (row, False) for row in _align_table([row for row, _ in lines[index:end]])
-        )
-        index = end
-
-    return aligned
-
-
-def _align_table(rows: list[str]) -> list[str]:
-    cells = [
-        [cell.strip() for cell in _TABLE_CELL_SEPARATOR.split(row.strip().strip("|"))]
-        for row in rows
-    ]
-    column_count = max(len(row) for row in cells)
-
-    for row in cells:
-        row.extend([""] * (column_count - len(row)))
-
-    widths = [
-        max(
-            3,
-            *(
-                len(row[column])
-                for row_index, row in enumerate(cells)
-                if row_index != 1
-            ),
-        )
-        for column in range(column_count)
-    ]
-    cells[1] = [
-        _align_delimiter(delimiter, width) for delimiter, width in zip(cells[1], widths)
-    ]
-    return [
-        "| " + " | ".join(cell.ljust(width) for cell, width in zip(row, widths)) + " |"
-        for row in cells
-    ]
-
-
-def _align_delimiter(delimiter: str, width: int) -> str:
-    is_left = delimiter.startswith(":")
-    is_right = delimiter.endswith(":")
-    return ":" * is_left + "-" * (width - is_left - is_right) + ":" * is_right
-
-
-def _collapse_blank_lines(lines: list[tuple[str, bool]]) -> list[str]:
-    """Replace runs of blank lines outside code blocks with one, and trim both ends.
-
-    Removed definitions and omitted content otherwise leave blank lines behind.
-
-    Args:
-        lines: Each line, and whether it belongs to a fenced code block.
-
-    Returns:
-        The lines.
-    """
-    collapsed: list[str] = []
-
-    for line, is_code in lines:
-        if not is_code and not line.strip() and (not collapsed or not collapsed[-1]):
-            continue
-
-        collapsed.append(line if is_code or line.strip() else "")
-
-    while collapsed and not collapsed[-1]:
-        collapsed.pop()
-
-    return collapsed
+def _remove_lines(text: str, line_numbers: set[int]) -> str:
+    return "".join(
+        line
+        for number, line in enumerate(text.splitlines(keepends=True), start=1)
+        if number not in line_numbers
+    )
