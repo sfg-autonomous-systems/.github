@@ -125,8 +125,6 @@ See `sfg-contribution-tooling init --help` for what it does and its options.
 [ty]: https://marketplace.visualstudio.com/items?itemName=astral-sh.ty
 [bash-ide]: https://marketplace.visualstudio.com/items?itemName=mads-hartmann.bash-ide-vscode
 
-dprint formats ROS files (`.urdf`, `.xacro`, `.srdf`, `.sdf`, `.world` and `.launch`) as XML.
-
 The settings and extensions of each language are in [`language-setups.jsonc`](../src/sfg-contribution-tooling/opt/sfg-contribution-tooling/share/language-setups.jsonc), for reference only.
 
 > [!warning]
