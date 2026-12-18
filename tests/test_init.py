@@ -1,4 +1,4 @@
-"""Init suite: creating configuration and VS Code files, keeping existing ones."""
+"""Init suite: Creating configuration and VS Code files, keeping existing ones."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from tests.support import CONFIG_DIRECTORY, CliTestCase, read_settings
 
 
 class InitTest(CliTestCase):
-    def test_init_rerun_changes_nothing(self) -> None:
+    def test_init_is_idempotent(self) -> None:
         """A second init in a set-up directory prints nothing and changes no file."""
         self.run_cli("init")
         files = self.hash_files()

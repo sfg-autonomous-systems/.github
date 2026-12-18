@@ -1,4 +1,4 @@
-"""Tools suite: the packaged binaries and dprint plugins run on the installed system."""
+"""Tools suite: The packaged binaries and dprint plugins run on the installed system."""
 
 from __future__ import annotations
 
