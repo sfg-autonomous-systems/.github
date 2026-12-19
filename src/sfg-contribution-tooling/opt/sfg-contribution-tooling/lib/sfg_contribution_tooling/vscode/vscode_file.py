@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import copy
 import os
-import subprocess
 import sys
 from typing import TYPE_CHECKING, Any
 
-from sfg_contribution_tooling import constants, files, jsonc
+from sfg_contribution_tooling import files, jsonc
 from sfg_contribution_tooling.errors import Error, UnexpectedTypeError
+from sfg_contribution_tooling.tools import dprint
 from sfg_contribution_tooling.vscode.file_kind import FileKind
 
 if TYPE_CHECKING:
@@ -241,32 +241,10 @@ class VsCodeFile:
         Raises:
             Error: If dprint cannot be run or fails.
         """
-        # The bare file name keeps the includes and excludes
-        # of dprint.jsonc from skipping the file.
-        command = [
-            str(constants.DPRINT_BINARY),
-            "fmt",
-            "--stdin",
-            self.filepath.name,
-            "--config",
-            str(constants.CONFIG_DIRECTORY / "dprint.jsonc"),
-        ]
-
         try:
-            result = subprocess.run(
-                command, input=text, capture_output=True, encoding="utf-8", check=False
-            )
-        except OSError as error:
-            raise Error(
-                f"{constants.DPRINT_BINARY}: {files.describe_error(error)}"
-            ) from None
-
-        if result.returncode != 0:
-            raise Error(
-                f"{os.path.relpath(self.filepath)}: dprint failed: {result.stderr.strip()}"
-            )
-
-        return result.stdout
+            return dprint.fmt(text, self.filepath.name)
+        except Error as error:
+            raise Error(f"{os.path.relpath(self.filepath)}: {error}") from None
 
     @staticmethod
     def _find_missing_extensions(

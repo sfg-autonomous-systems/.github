@@ -3,8 +3,9 @@ from __future__ import annotations
 import posixpath
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from sfg_contribution_tooling import constants, rumdl
+from sfg_contribution_tooling import constants
 from sfg_contribution_tooling.errors import Error
+from sfg_contribution_tooling.tools import rumdl
 
 if TYPE_CHECKING:
     from pathlib import Path
