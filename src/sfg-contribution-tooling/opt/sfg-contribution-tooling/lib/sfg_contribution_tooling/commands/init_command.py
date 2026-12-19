@@ -121,7 +121,7 @@ class InitCommand(Command):
             "--agents-md",
             action="store_true",
             help=(
-                "also create an AGENTS.md that points agents to the docs command, "
+                "also create an 'AGENTS.md' file that points agents to the docs command, "
                 "handled like the configuration files"
             ),
         )
