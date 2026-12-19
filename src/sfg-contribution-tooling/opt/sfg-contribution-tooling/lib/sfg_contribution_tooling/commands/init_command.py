@@ -44,17 +44,6 @@ class InitCommand(Command):
     def __init__(self, language_setups: LanguageSetups) -> None:
         self._language_setups = language_setups
 
-    def _add_arguments(self, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument(
-            "directory",
-            nargs="?",
-            default=".",
-            help="repository root (default: current directory)",
-        )
-        self._add_languages_argument(
-            parser, self._language_setups.get_selectable_keys(), "languages to set up"
-        )
-
     def run(self, args: argparse.Namespace) -> int:
         directory = Path(args.directory)
 
@@ -111,3 +100,14 @@ class InitCommand(Command):
         )
 
         return 1
+
+    def _add_arguments(self, parser: argparse.ArgumentParser) -> None:
+        parser.add_argument(
+            "directory",
+            nargs="?",
+            default=".",
+            help="repository root (default: current directory)",
+        )
+        self._add_languages_argument(
+            parser, self._language_setups.get_selectable_keys(), "languages to set up"
+        )
