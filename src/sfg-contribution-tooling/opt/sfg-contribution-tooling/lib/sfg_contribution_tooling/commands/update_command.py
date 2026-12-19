@@ -35,24 +35,6 @@ class UpdateCommand(Command):
     def __init__(self, language_setups: LanguageSetups) -> None:
         self._language_setups = language_setups
 
-    def _add_arguments(self, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument(
-            "files",
-            nargs="+",
-            metavar="FILE",
-            help="settings.json, extensions.json, devcontainer.json or .devcontainer.json file",
-        )
-        self._add_languages_argument(
-            parser,
-            self._language_setups.get_selectable_keys(),
-            "languages whose settings and extensions are merged",
-        )
-        parser.add_argument(
-            "--check",
-            action="store_true",
-            help="only list the differences and exit with status 1 if there are any",
-        )
-
     def run(self, args: argparse.Namespace) -> int:
         vscode = VsCodeSetup.combine(self._language_setups.select(args.languages))
         unique_filepaths: dict[Path, Path] = {}
@@ -98,3 +80,21 @@ class UpdateCommand(Command):
             ExtensionInstaller(vscode).offer()
 
         return 0
+
+    def _add_arguments(self, parser: argparse.ArgumentParser) -> None:
+        parser.add_argument(
+            "files",
+            nargs="+",
+            metavar="FILE",
+            help="settings.json, extensions.json, devcontainer.json or .devcontainer.json file",
+        )
+        self._add_languages_argument(
+            parser,
+            self._language_setups.get_selectable_keys(),
+            "languages whose settings and extensions are merged",
+        )
+        parser.add_argument(
+            "--check",
+            action="store_true",
+            help="only list the differences and exit with status 1 if there are any",
+        )

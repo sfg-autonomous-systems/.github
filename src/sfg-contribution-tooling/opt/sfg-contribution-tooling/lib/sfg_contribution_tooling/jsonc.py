@@ -13,26 +13,6 @@ _INDENT = "    "
 _CLOSING_PATTERN = re.compile(r"\s*[}\]]")
 
 
-def _find_string_end(text: str, start: int) -> int:
-    """Return the index after the string that starts with the quote at 'start'.
-
-    Args:
-        text: Text containing the string.
-        start: Index of the opening quote.
-
-    Returns:
-        The index after the closing quote, or an index past the end of the text if the
-        string is not terminated.
-    """
-    index = start + 1
-
-    # Skips escaped characters, so an escaped quote does not end the string.
-    while index < len(text) and text[index] != '"':
-        index += 2 if text[index] == "\\" else 1
-
-    return index + 1
-
-
 def parse(text: str) -> tuple[Any, bool]:
     """Parse JSON with comments and trailing commas, as VS Code allows.
 
@@ -169,3 +149,23 @@ def describe_type(value: Any) -> str:
 
 def format_key_path(key_path: tuple[str, ...]) -> str:
     return ".".join(key_path)
+
+
+def _find_string_end(text: str, start: int) -> int:
+    """Return the index after the string that starts with the quote at 'start'.
+
+    Args:
+        text: Text containing the string.
+        start: Index of the opening quote.
+
+    Returns:
+        The index after the closing quote, or an index past the end of the text if the
+        string is not terminated.
+    """
+    index = start + 1
+
+    # Skips escaped characters, so an escaped quote does not end the string.
+    while index < len(text) and text[index] != '"':
+        index += 2 if text[index] == "\\" else 1
+
+    return index + 1
