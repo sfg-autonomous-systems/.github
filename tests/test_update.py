@@ -73,6 +73,70 @@ class UpdateTest(CliTestCase):
             settings["example.url"], "https://example.com/*not a comment*/"
         )
 
+    def test_update_appends_missing_formatter_and_keeps_existing_ones(self) -> None:
+        """A formatter entry is appended once; the file's own entries are kept."""
+        own_formatter = {"command": "gersemi -", "languages": ["cmake"]}
+        self.settings_file.write_text(
+            json.dumps({"customLocalFormatters.formatters": [own_formatter]})
+        )
+        self.run_cli("update", ".vscode/settings.json", "--languages", "xml yaml")
+        self.run_cli("update", ".vscode/settings.json", "--languages", "xml")
+        formatters = json.loads(self.settings_file.read_text())[
+            "customLocalFormatters.formatters"
+        ]
+
+        self.assertEqual(formatters[0], own_formatter)
+        self.assertEqual(
+            [formatter["languages"] for formatter in formatters[1:]],
+            [["xml"], ["yaml"]],
+        )
+
+    def test_update_check_reports_missing_formatter(self) -> None:
+        """Checking names the formatter entry the file lacks, not its own entries."""
+        self.settings_file.write_text(
+            json.dumps(
+                {
+                    "customLocalFormatters.formatters": [
+                        {"command": "gersemi -", "languages": ["cmake"]}
+                    ]
+                }
+            )
+        )
+        result = self.run_cli(
+            "update",
+            ".vscode/settings.json",
+            "--languages",
+            "xml",
+            "--check",
+            expected_status=1,
+        )
+
+        self.assertIn(
+            'customLocalFormatters.formatters: missing {"command"', result.stderr
+        )
+        self.assertNotIn("gersemi", result.stderr)
+
+    def test_update_keeps_own_settings_in_appended_language_block(self) -> None:
+        """A setting of the file's own in a '[python]' block survives an update."""
+        self.settings_file.write_text(json.dumps({"[python]": {"editor.rulers": [88]}}))
+        self.run_cli("update", ".vscode/settings.json", "--languages", "python")
+        settings = json.loads(self.settings_file.read_text())
+
+        self.assertEqual(settings["[python]"]["editor.rulers"], [88])
+        self.assertEqual(
+            settings["[python]"]["editor.defaultFormatter"], "charliermarsh.ruff"
+        )
+
+    def test_update_replaces_setting_without_marker(self) -> None:
+        """An array without a merge marker is replaced, not appended to."""
+        self.settings_file.write_text(json.dumps({"ruff.path": ["/usr/bin/ruff"]}))
+        self.run_cli("update", ".vscode/settings.json", "--languages", "python")
+        settings = json.loads(self.settings_file.read_text())
+
+        self.assertEqual(
+            settings["ruff.path"], ["/opt/sfg-contribution-tooling/bin/ruff"]
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

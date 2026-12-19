@@ -86,7 +86,7 @@ def dump(value: Any, level: int = 0, comments: dict[str, str] | None = None) -> 
     """Serialize a value with one line per object property.
 
     dprint keeps objects on one line if they start on one line, but wraps arrays that
-    are too long, so only arrays are written on one line.
+    are too long, so only arrays are written on one line, unless they hold objects.
 
     Args:
         value: JSON value to serialize.
@@ -111,6 +111,14 @@ def dump(value: Any, level: int = 0, comments: dict[str, str] | None = None) -> 
 
         return "{\n" + ",\n".join(properties) + f"\n{_INDENT * level}}}"
 
+    # Arrays of objects get one line per item, so their objects are not kept on one
+    # line.
+    if isinstance(value, list) and any(isinstance(item, dict) for item in value):
+        indent = _INDENT * (level + 1)
+        items = [f"{indent}{dump(item, level + 1)}" for item in value]
+
+        return "[\n" + ",\n".join(items) + f"\n{_INDENT * level}]"
+
     return format_value(value)
 
 
@@ -129,6 +137,26 @@ def are_equal(first: Any, second: Any) -> bool:
         Whether the values serialize the same, ignoring the order of object keys.
     """
     return json.dumps(first, sort_keys=True) == json.dumps(second, sort_keys=True)
+
+
+def find_missing_items(array: list[Any], items: list[Any]) -> list[Any]:
+    """Return the items that the array lacks, each once.
+
+    Args:
+        array: Array to look in.
+        items: Items to look for.
+
+    Returns:
+        The items without an equal item in the array, without repeating equal items,
+        in their order.
+    """
+    missing: list[Any] = []
+
+    for item in items:
+        if not any(are_equal(item, present) for present in [*array, *missing]):
+            missing.append(item)
+
+    return missing
 
 
 def describe_type(value: Any) -> str:
