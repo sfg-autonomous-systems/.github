@@ -3,9 +3,8 @@ from __future__ import annotations
 import posixpath
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from sfg_contribution_tooling import constants
+from sfg_contribution_tooling import constants, rumdl
 from sfg_contribution_tooling.errors import Error
-from sfg_contribution_tooling.rumdl import Rumdl
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -61,7 +60,7 @@ class DocsRenderer:
         text = self._omit(text)
         # Turns reference links, autolinks and bare URLs into inline links, so that
         # only those are left to rewrite.
-        text = Rumdl.fix(
+        text = rumdl.fix(
             text,
             ["MD034", "MD054"],
             [
@@ -74,19 +73,19 @@ class DocsRenderer:
         # With inline links forbidden as well, rumdl reports the range of each.
         text = self._rewrite_links(
             text,
-            Rumdl.check(
+            rumdl.check(
                 text, ["MD054"], ["MD054.inline=false", "MD054.url-inline=false"]
             ),
         )
         # Only checked now, as rumdl takes link text like [CMake] for a use of the
         # definition [cmake].
-        unused_definitions = Rumdl.check(text, ["MD053"])
+        unused_definitions = rumdl.check(text, ["MD053"])
         text = DocsRenderer._remove_lines(
             text, {warning["line"] for warning in unused_definitions}
         )
         # Collapses the blank lines left behind and aligns the tables, as rewritten
         # links change the widths of their cells.
-        return Rumdl.fix(text, ["MD012", "MD047", "MD060"], ['MD060.style="aligned"'])
+        return rumdl.fix(text, ["MD012", "MD047", "MD060"], ['MD060.style="aligned"'])
 
     def _omit(self, text: str) -> str:
         kept: list[str] = []
