@@ -53,21 +53,6 @@ class Docs:
         """
         return self._relative_paths[topic]
 
-    def get_title(self, topic: str) -> str:
-        """Get the first level-one heading of a topic.
-
-        Args:
-            topic: Name of the topic.
-
-        Returns:
-            The heading without its marker, or the name if the topic has none.
-        """
-        for line in self._read(topic).splitlines():
-            if line.startswith("# "):
-                return line.removeprefix("# ").strip()
-
-        return topic
-
     def get_description(self, topic: str) -> str:
         """Get the first sentence of the paragraph below the title of a topic.
 
