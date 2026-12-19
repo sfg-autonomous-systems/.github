@@ -52,6 +52,12 @@ class InitCommand(Command):
 
         selected = self._language_setups.select(args.languages)
         configuration_files = ConfigurationFiles.combine(selected)
+
+        if args.agents_md:
+            configuration_files = ConfigurationFiles(
+                [*configuration_files.names, "AGENTS.md"]
+            )
+
         vscode = VsCodeSetup.combine(selected)
         created_files: list[VsCodeFile] = []
         differing_files: list[tuple[VsCodeFile, list[str]]] = []
@@ -110,4 +116,12 @@ class InitCommand(Command):
         )
         self._add_languages_argument(
             parser, self._language_setups.get_selectable_keys(), "languages to set up"
+        )
+        parser.add_argument(
+            "--agents-md",
+            action="store_true",
+            help=(
+                "also create an AGENTS.md that points agents to the docs command, "
+                "handled like the configuration files"
+            ),
         )
