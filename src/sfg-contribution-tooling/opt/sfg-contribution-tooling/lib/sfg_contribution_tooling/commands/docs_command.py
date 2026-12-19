@@ -28,15 +28,6 @@ class DocsCommand(Command):
     def __init__(self, docs: Docs) -> None:
         self._docs = docs
 
-    def _add_arguments(self, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument(
-            "topic",
-            nargs="?",
-            choices=self._docs.topics,
-            metavar="TOPIC",
-            help=f"guide to print: {', '.join(self._docs.topics)}",
-        )
-
     def run(self, args: argparse.Namespace) -> int:
         if args.topic is not None:
             print(self._docs.render(args.topic), end="")
@@ -50,3 +41,12 @@ class DocsCommand(Command):
 
         print(f"\nPrint a guide with '{constants.PROGRAM_NAME} docs TOPIC'.")
         return 0
+
+    def _add_arguments(self, parser: argparse.ArgumentParser) -> None:
+        parser.add_argument(
+            "topic",
+            nargs="?",
+            choices=self._docs.topics,
+            metavar="TOPIC",
+            help=f"guide to print: {', '.join(self._docs.topics)}",
+        )
