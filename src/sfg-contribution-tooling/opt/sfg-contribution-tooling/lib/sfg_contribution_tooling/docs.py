@@ -15,6 +15,10 @@ class Docs:
     suffix and with dashes instead of underscores, e.g. style/c-cpp.
     """
 
+    @property
+    def topics(self) -> list[str]:
+        return list(self._relative_paths)
+
     def __init__(self, directory: Path) -> None:
         self._directory = directory
         self._relative_paths = {
@@ -24,10 +28,6 @@ class Docs:
                 for filepath in directory.rglob("*.md")
             )
         }
-
-    @property
-    def topics(self) -> list[str]:
-        return list(self._relative_paths)
 
     @staticmethod
     def topic_of(relative_path: str) -> str:
