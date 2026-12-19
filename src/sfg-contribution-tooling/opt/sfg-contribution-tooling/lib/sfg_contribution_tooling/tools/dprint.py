@@ -4,7 +4,7 @@ from sfg_contribution_tooling import constants
 from sfg_contribution_tooling.tools import process
 
 
-def fmt(text: str, filename: str) -> str:
+def format(text: str, filename: str) -> str:
     """Format text with the shipped dprint and its shipped configuration.
 
     Args:

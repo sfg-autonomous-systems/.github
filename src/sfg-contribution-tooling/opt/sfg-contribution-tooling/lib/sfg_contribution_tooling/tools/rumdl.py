@@ -7,23 +7,6 @@ from sfg_contribution_tooling import constants
 from sfg_contribution_tooling.tools import process
 
 
-def _run(
-    command: str, text: str, rules: list[str], options: list[str], extra_args: list[str]
-) -> str:
-    args = [command, "--stdin", "--no-config", "--enable", ",".join(rules)]
-
-    for option in options:
-        args += ["--config", option]
-
-    # Only the check exits with status 1, if it reports anything.
-    return process.run(
-        constants.RUMDL_BINARY,
-        [*args, *extra_args],
-        text,
-        (0, 1) if command == "check" else (0,),
-    )
-
-
 def fix(text: str, rules: list[str], options: list[str] | None = None) -> str:
     """Fix Markdown with some rules of the shipped rumdl.
 
@@ -59,4 +42,21 @@ def check(
     """
     return json.loads(
         _run("check", text, rules, options or [], ["--output-format", "json"])
+    )
+
+
+def _run(
+    command: str, text: str, rules: list[str], options: list[str], extra_args: list[str]
+) -> str:
+    args = [command, "--stdin", "--no-config", "--enable", ",".join(rules)]
+
+    for option in options:
+        args += ["--config", option]
+
+    # Only the check exits with status 1, if it reports anything.
+    return process.run(
+        constants.RUMDL_BINARY,
+        [*args, *extra_args],
+        text,
+        (0, 1) if command == "check" else (0,),
     )
