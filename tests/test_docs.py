@@ -88,10 +88,13 @@ class DocsTest(CliTestCase):
         self.assertEqual({len(row) for row in rows}, {len(rows[0])})
 
     def test_help_mentions_docs(self) -> None:
-        """The top-level help points to the docs command."""
+        """The top-level help lists the docs command with what it does."""
         result = self.run_cli("--help")
 
-        self.assertIn(f"{PROGRAM_NAME} docs", result.stdout)
+        self.assertRegex(
+            result.stdout,
+            r"(?m)^ +docs +list the contribution guidelines or print one$",
+        )
 
 
 if __name__ == "__main__":
