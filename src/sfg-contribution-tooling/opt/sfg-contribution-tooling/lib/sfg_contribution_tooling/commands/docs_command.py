@@ -21,7 +21,7 @@ class DocsCommand(Command):
     help = "list the contribution guidelines or print one"
     description = textwrap.dedent("""\
         Prints a topic of the contribution guidelines as Markdown, or lists the
-        topics with their titles and descriptions if no topic is given.
+        topics with their descriptions if no topic is given.
 
         Links are written as the link text followed by the target in parentheses:
         The docs command of another topic, the path of an installed file or a URL.
@@ -38,15 +38,12 @@ class DocsCommand(Command):
             print(self._docs.render(args.topic, width), end="")
             return 0
 
-        topic_width = max(len(topic) for topic in self._docs.topics)
-        # Indenting the description by the width of the topics would leave little
-        # room for it in narrow terminals.
         description_indent = " " * 6
         print("Topics of the contribution guidelines:\n")
 
         for topic in self._docs.topics:
             description = self._docs.get_description(topic)
-            print(f"  {topic.ljust(topic_width)}  {self._docs.get_title(topic)}")
+            print(f"  {topic}")
             print(
                 description_indent + description
                 if width is None
