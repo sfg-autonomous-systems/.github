@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shutil
 import textwrap
 from typing import TYPE_CHECKING
 
@@ -13,16 +14,16 @@ if TYPE_CHECKING:
 
 
 class DocsCommand(Command):
-    """Prints a guide of the contribution guidelines, or lists the guides."""
+    """Prints a topic of the contribution guidelines, or lists the topics."""
 
     name = "docs"
     help = "list the contribution guidelines or print one"
     description = textwrap.dedent("""\
-        Prints a guide of the contribution guidelines as Markdown, or lists the
-        guides if no topic is given.
+        Prints a topic of the contribution guidelines as Markdown, or lists the
+        topics with their titles and descriptions if no topic is given.
 
         Links are written as the link text followed by the target in parentheses:
-        The docs command of another guide, the path of an installed file or a URL.
+        The docs command of another topic, the path of an installed file or a URL.
     """)
 
     def __init__(self, docs: Docs) -> None:
@@ -34,12 +35,23 @@ class DocsCommand(Command):
             return 0
 
         width = max(len(topic) for topic in self._docs.topics)
-        print("Guides of the contribution guidelines:\n")
+        # Indenting the description by the width of the topics would leave little
+        # room for it in narrow terminals.
+        description_indent = " " * 6
+        print("Topics of the contribution guidelines:\n")
 
         for topic in self._docs.topics:
             print(f"  {topic.ljust(width)}  {self._docs.get_title(topic)}")
+            print(
+                textwrap.fill(
+                    self._docs.get_description(topic),
+                    width=shutil.get_terminal_size().columns,
+                    initial_indent=description_indent,
+                    subsequent_indent=description_indent,
+                )
+            )
 
-        print(f"\nPrint a guide with '{constants.PROGRAM_NAME} docs TOPIC'.")
+        print(f"\nPrint a topic with '{constants.PROGRAM_NAME} docs TOPIC'.")
         return 0
 
     def _add_arguments(self, parser: argparse.ArgumentParser) -> None:
@@ -48,5 +60,5 @@ class DocsCommand(Command):
             nargs="?",
             choices=self._docs.topics,
             metavar="TOPIC",
-            help=f"guide to print: {', '.join(self._docs.topics)}",
+            help=f"topic to print: {', '.join(self._docs.topics)}",
         )

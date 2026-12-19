@@ -1,6 +1,6 @@
 # Code Style & Tooling Guidelines
 
-This document outlines the general style guidelines and the shared tooling and editor configuration for our development, and links to the language-specific style guidelines.
+General style guidelines and the shared tooling and editor configuration. It also links to the language-specific style guidelines.
 
 ## General Style Guidelines
 
