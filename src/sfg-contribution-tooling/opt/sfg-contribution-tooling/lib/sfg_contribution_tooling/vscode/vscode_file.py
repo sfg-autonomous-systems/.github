@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import copy
 import os
 import sys
 from typing import TYPE_CHECKING, Any
@@ -9,6 +8,7 @@ from sfg_contribution_tooling import files, jsonc
 from sfg_contribution_tooling.errors import Error, UnexpectedTypeError
 from sfg_contribution_tooling.tools import dprint
 from sfg_contribution_tooling.vscode.file_kind import FileKind
+from sfg_contribution_tooling.vscode.vscode_setup import merge_settings
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -140,7 +140,7 @@ class VsCodeFile:
             raise Error(f"{os.path.relpath(self.filepath)}: {error}") from None
 
         if settings is not None:
-            self._merge_settings(settings, vscode_setup.settings, (), vscode_setup)
+            merge_settings(settings, vscode_setup.settings, vscode_setup.markers)
 
         if extensions is not None:
             extensions.extend(self._find_missing_extensions(extensions, vscode_setup))
@@ -298,7 +298,7 @@ class VsCodeFile:
         for key, value in reference.items():
             value_path = (*setting_path, key)
             formatted_path = jsonc.format_key_path((*file_path, key))
-            appends = vscode_setup.appends(value_path)
+            appends = vscode_setup.markers.get(value_path, False)
 
             if key not in settings:
                 differences.append(f"{formatted_path}: missing")
@@ -328,35 +328,3 @@ class VsCodeFile:
                 )
 
         return differences
-
-    @staticmethod
-    def _merge_settings(
-        settings: dict[str, Any],
-        reference: dict[str, Any],
-        setting_path: tuple[str, ...],
-        vscode_setup: VsCodeSetup,
-    ) -> None:
-        """Merge the reference into the settings.
-
-        Settings marked to append are added to: objects key by key, arrays by adding
-        the items they lack. Other settings are replaced as a whole.
-
-        Args:
-            settings: Settings to merge into, changed in place.
-            reference: Settings to merge.
-            setting_path: Key path of the settings within all settings, which looks
-                up the merge markers.
-            vscode_setup: Setup holding the merge markers.
-        """
-        for key, value in reference.items():
-            value_path = (*setting_path, key)
-            current = settings.get(key)
-
-            if not vscode_setup.appends(value_path):
-                settings[key] = copy.deepcopy(value)
-            elif isinstance(current, dict) and isinstance(value, dict):
-                VsCodeFile._merge_settings(current, value, value_path, vscode_setup)
-            elif isinstance(current, list) and isinstance(value, list):
-                current.extend(copy.deepcopy(jsonc.find_missing_items(current, value)))
-            else:
-                settings[key] = copy.deepcopy(value)

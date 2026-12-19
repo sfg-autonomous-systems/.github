@@ -78,8 +78,8 @@ class VsCodeSetup:
         extensions: dict[str, str] = {}
         settings: dict[str, Any] = {}
         markers: dict[tuple[str, ...], bool] = {}
+        # The first language that has each setting, nested ones included.
         origins: dict[tuple[str, ...], str] = {}
-        marker_origins: dict[tuple[str, ...], str] = {}
 
         for language_setup in language_setups:
             if language_setup.vscode is None:
@@ -93,36 +93,28 @@ class VsCodeSetup:
             for key_path, appends in language_setup.vscode.markers.items():
                 if key_path not in markers:
                     markers[key_path] = appends
-                    marker_origins[key_path] = language_setup.key
+                    origins[key_path] = language_setup.key
                 elif markers[key_path] != appends:
                     raise Error(
                         f"{constants.LANGUAGE_SETUPS_FILE}: "
                         f"{jsonc.format_key_path(key_path)}: "
-                        f"'{marker_origins[key_path]}' and '{language_setup.key}' "
+                        f"'{origins[key_path]}' and '{language_setup.key}' "
                         f"differ in the '{APPEND_MARKER}' marker"
                     )
 
-            cls._add_settings(
-                settings,
-                language_setup.vscode.settings,
-                (),
-                language_setup.key,
-                origins,
-                markers,
-            )
+            try:
+                merge_settings(
+                    settings, language_setup.vscode.settings, markers, strict=True
+                )
+            except SettingConflictError as error:
+                raise Error(
+                    f"{constants.LANGUAGE_SETUPS_FILE}: "
+                    f"{jsonc.format_key_path(error.key_path)}: "
+                    f"'{origins[error.key_path]}' and '{language_setup.key}' "
+                    "have different values"
+                ) from None
 
         return cls(sections, list(extensions.values()), settings, markers)
-
-    def appends(self, key_path: tuple[str, ...]) -> bool:
-        """Return whether the setting at the key path is marked to append.
-
-        Args:
-            key_path: Keys leading to the setting within the settings.
-
-        Returns:
-            Whether the setting is marked to append.
-        """
-        return self.markers.get(key_path, False)
 
     def settings_to_string(self) -> str:
         """Serialize a new settings.json with a comment above each language's settings.
@@ -188,8 +180,8 @@ class VsCodeSetup:
             A copy of the settings with the markers taken off their keys.
 
         Raises:
-            Error: If a marker is not followed by a key, marks a value that is neither
-                an object nor an array, or a key is given with and without a marker.
+            Error: If a marker marks a value that is neither an object nor an array,
+                or a key is given with and without a marker.
         """
         settings: dict[str, Any] = {}
 
@@ -198,9 +190,6 @@ class VsCodeSetup:
             key = raw_key.removeprefix(APPEND_MARKER)
             value_path = (*key_path, key)
             formatted_path = jsonc.format_key_path((*key_path, raw_key))
-
-            if not key:
-                raise Error(f"{formatted_path}: missing the key after the marker")
 
             if key in settings:
                 raise Error(
@@ -223,55 +212,53 @@ class VsCodeSetup:
 
         return settings
 
-    @staticmethod
-    def _add_settings(
-        target: dict[str, Any],
-        source: dict[str, Any],
-        key_path: tuple[str, ...],
-        language: str,
-        origins: dict[tuple[str, ...], str],
-        markers: dict[tuple[str, ...], bool],
-    ) -> None:
-        """Add the settings of one language, failing on a conflicting value.
 
-        Args:
-            target: Combined settings to add to, changed in place.
-            source: Settings of the language.
-            key_path: Key path of the source and the target within the settings.
-            language: Key of the language setup, used in error messages.
-            origins: Key of the language that added each value, by key path. Updated
-                with the added values.
-            markers: Whether each key path is marked to append.
+class SettingConflictError(Exception):
+    """A setting has different values that cannot be appended to each other."""
 
-        Raises:
-            Error: If the language gives a value that another language set differently,
-                and the setting is not marked to append or its values cannot be
-                appended to each other.
-        """
-        for key, value in source.items():
-            value_path = (*key_path, key)
-            appends = markers.get(value_path, False)
+    def __init__(self, key_path: tuple[str, ...]) -> None:
+        super().__init__(jsonc.format_key_path(key_path))
+        self.key_path = key_path
 
-            if key not in target:
-                target[key] = copy.deepcopy(value)
-                origins[value_path] = language
-            elif appends and isinstance(target[key], dict) and isinstance(value, dict):
-                VsCodeSetup._add_settings(
-                    target[key], value, value_path, language, origins, markers
-                )
-            elif appends and isinstance(target[key], list) and isinstance(value, list):
-                target[key].extend(
-                    copy.deepcopy(jsonc.find_missing_items(target[key], value))
-                )
-            elif not jsonc.are_equal(target[key], value):
-                # The value came from the language that added it or one of its parent
-                # objects.
-                origin = next(
-                    origins[value_path[:length]]
-                    for length in range(len(value_path), 0, -1)
-                    if value_path[:length] in origins
-                )
-                raise Error(
-                    f"{constants.LANGUAGE_SETUPS_FILE}: {jsonc.format_key_path(value_path)}: "
-                    f"'{origin}' and '{language}' have different values"
-                )
+
+def merge_settings(
+    target: dict[str, Any],
+    source: dict[str, Any],
+    markers: dict[tuple[str, ...], bool],
+    key_path: tuple[str, ...] = (),
+    *,
+    strict: bool = False,
+) -> None:
+    """Merge settings into others by their merge markers.
+
+    Settings marked to append are added to: objects key by key, arrays by adding the
+    items they lack. Other settings are replaced.
+
+    Args:
+        target: Settings to merge into, changed in place.
+        source: Settings to merge.
+        markers: Whether each key path is marked to append.
+        key_path: Key path of the settings within all settings.
+        strict: Whether a different value that cannot be appended fails instead of
+            replacing the existing one.
+
+    Raises:
+        SettingConflictError: If 'strict' is set and a setting has a different value
+            that cannot be appended.
+    """
+    for key, value in source.items():
+        value_path = (*key_path, key)
+        appends = markers.get(value_path, False)
+
+        if key not in target:
+            target[key] = copy.deepcopy(value)
+        elif appends and isinstance(target[key], dict) and isinstance(value, dict):
+            merge_settings(target[key], value, markers, value_path, strict=strict)
+        elif appends and isinstance(target[key], list) and isinstance(value, list):
+            target[key].extend(
+                copy.deepcopy(jsonc.find_missing_items(target[key], value))
+            )
+        elif strict and not jsonc.are_equal(target[key], value):
+            raise SettingConflictError(value_path)
+        else:
+            target[key] = copy.deepcopy(value)

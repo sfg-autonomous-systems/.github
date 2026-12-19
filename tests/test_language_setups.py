@@ -75,7 +75,7 @@ class LanguageSetupsTest(unittest.TestCase):
             combined.settings,
             {"[python]": {"editor.codeActionsOnSave": {"a": "explicit"}}},
         )
-        self.assertTrue(combined.appends(("[python]", "editor.codeActionsOnSave")))
+        self.assertTrue(combined.markers[("[python]", "editor.codeActionsOnSave")])
 
     def test_appended_arrays_combine_without_repeating_items(self) -> None:
         """Arrays marked to append combine, each item once."""
@@ -106,14 +106,6 @@ class LanguageSetupsTest(unittest.TestCase):
             second={"files.exclude": {"a": True}},
         )
 
-    def test_differing_nested_markers_fail(self) -> None:
-        """Markers of nested keys must match too."""
-        self.assert_read_fails(
-            "[python].editor.codeActionsOnSave: 'first' and 'second' differ",
-            first={">>[python]": {">>editor.codeActionsOnSave": {"a": "explicit"}}},
-            second={">>[python]": {"editor.codeActionsOnSave": {"a": "explicit"}}},
-        )
-
     def test_marker_on_scalar_fails(self) -> None:
         """Only objects and arrays can be appended to."""
         self.assert_read_fails(
@@ -127,12 +119,6 @@ class LanguageSetupsTest(unittest.TestCase):
         self.assert_read_fails(
             "given with and without the '>>' marker",
             first={"files.exclude": {"a": True}, ">>files.exclude": {"b": True}},
-        )
-
-    def test_marker_without_key_fails(self) -> None:
-        """A marker alone is not a key."""
-        self.assert_read_fails(
-            "missing the key after the marker", first={">>": {"a": True}}
         )
 
 

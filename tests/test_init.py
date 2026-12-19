@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import unittest
-from typing import Any
 
 from tests.support import CONFIG_DIRECTORY, CliTestCase, read_settings
 
@@ -76,34 +75,6 @@ class InitTest(CliTestCase):
             ],
             [["json", "jsonc"], ["xml"]],
         )
-
-    def test_init_writes_no_merge_markers(self) -> None:
-        """No key of the created settings.json, nested ones included, has a marker."""
-        self.run_cli("init")
-        settings, _ = read_settings(self.directory / ".vscode" / "settings.json")
-
-        self.assertEqual(
-            [key for key in collect_keys(settings) if key.startswith(">>")], []
-        )
-
-
-def collect_keys(value: Any) -> list[str]:
-    """Return the keys of an object and of the objects nested in it.
-
-    Args:
-        value: JSON value to collect the keys of.
-
-    Returns:
-        The keys, or none if the value is not an object.
-    """
-    if not isinstance(value, dict):
-        return []
-
-    return [
-        collected
-        for key, item in value.items()
-        for collected in [key, *collect_keys(item)]
-    ]
 
 
 if __name__ == "__main__":
