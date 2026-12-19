@@ -19,12 +19,7 @@ from sfg_contribution_tooling.language_setups import LanguageSetups
 def create_parser(
     language_setups: LanguageSetups, docs: Docs
 ) -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        prog=constants.PROGRAM_NAME,
-        description=__doc__,
-        epilog=f"Run '{constants.PROGRAM_NAME} docs' to list the guides of the"
-        " contribution guidelines.",
-    )
+    parser = argparse.ArgumentParser(prog=constants.PROGRAM_NAME, description=__doc__)
     parser.add_argument(
         "--version",
         action="version",

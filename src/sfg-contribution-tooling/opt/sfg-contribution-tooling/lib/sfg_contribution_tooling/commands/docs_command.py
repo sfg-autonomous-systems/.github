@@ -16,7 +16,7 @@ class DocsCommand(Command):
     """Prints a guide of the contribution guidelines, or lists the guides."""
 
     name = "docs"
-    help = "print the contribution guidelines"
+    help = "list the contribution guidelines or print one"
     description = textwrap.dedent("""\
         Prints a guide of the contribution guidelines as Markdown, or lists the
         guides if no topic is given.
