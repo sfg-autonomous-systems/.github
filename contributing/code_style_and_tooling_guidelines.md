@@ -79,7 +79,7 @@ See `sfg-contribution-tooling init --help` for what it does and its options.
 | ----------------------------- | -------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------- |
 | C/C++                         | `clang-format`             | [`ms-vscode.cpptools`][cpptools]                                                 | [`.clang-format`](config/.clang-format)                                          | [C/C++](style/c_cpp.md)            |
 | CMake                         |                            | [`josetr.cmake-language-support-vscode`][cmake]                                  |                                                                                  | [CMake](style/cmake.md)            |
-| Dockerfile/JSON/TOML/XML/YAML | `dprint`                   | [`dprint.dprint`][dprint]                                                        | [`dprint.jsonc`](config/dprint.jsonc)                                            |                                    |
+| Dockerfile/JSON/TOML/XML/YAML | `dprint`                   | [`jkillian.custom-local-formatters`][custom-local-formatters]                    | [`dprint.jsonc`](config/dprint.jsonc)                                            |                                    |
 | GitHub Actions                | `actionlint`, `shellcheck` | [`jimeh.actionlint`][actionlint]                                                 |                                                                                  |                                    |
 | Markdown                      | `rumdl`                    | [`rvben.rumdl`][rumdl]                                                           | [`.rumdl.toml`](config/.rumdl.toml)                                              |                                    |
 | Python                        | `ruff`, `ty`               | [`ms-python.python`][python], [`charliermarsh.ruff`][ruff], [`astral-sh.ty`][ty] | [`ruff.toml`](config/ruff.toml), [`ty.toml`](config/ty.toml)                     | [Python](style/python.md)          |
@@ -87,7 +87,7 @@ See `sfg-contribution-tooling init --help` for what it does and its options.
 
 [cpptools]: https://marketplace.visualstudio.com/items?itemName=ms-vscode.cpptools
 [cmake]: https://marketplace.visualstudio.com/items?itemName=josetr.cmake-language-support-vscode
-[dprint]: https://marketplace.visualstudio.com/items?itemName=dprint.dprint
+[custom-local-formatters]: https://marketplace.visualstudio.com/items?itemName=jkillian.custom-local-formatters
 [actionlint]: https://marketplace.visualstudio.com/items?itemName=jimeh.actionlint
 [rumdl]: https://marketplace.visualstudio.com/items?itemName=rvben.rumdl
 [python]: https://marketplace.visualstudio.com/items?itemName=ms-python.python
@@ -96,6 +96,9 @@ See `sfg-contribution-tooling init --help` for what it does and its options.
 [bash-ide]: https://marketplace.visualstudio.com/items?itemName=mads-hartmann.bash-ide-vscode
 
 The settings and extensions of each language are in [`language-setups.jsonc`](../src/sfg-contribution-tooling/opt/sfg-contribution-tooling/share/language-setups.jsonc), for reference only.
+
+> [!warning]
+> Custom Local Formatters runs the formatters only in a trusted workspace. Trust the repository when VS Code asks, or formatting on save does nothing.
 
 > [!warning]
 > ty and Bash IDE look for `ty.toml` and `.shellcheckrc` only in the VS Code workspace directory and its parent directories. Open the repository root as the workspace.

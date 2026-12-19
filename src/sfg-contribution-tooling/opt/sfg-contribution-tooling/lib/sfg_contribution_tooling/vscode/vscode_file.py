@@ -83,7 +83,9 @@ class VsCodeFile:
     def find_differences(self, vscode_setup: VsCodeSetup) -> list[str]:
         """List the settings and extensions the file lacks or sets differently.
 
-        Differences read 'key: difference'; settings objects are compared key by key.
+        Differences read 'key: difference'. Settings marked to append are compared by
+        what the file lacks: objects key by key, arrays item by item. Other settings
+        are compared as a whole.
 
         Args:
             vscode_setup: Setup to compare the file with.
@@ -102,7 +104,11 @@ class VsCodeFile:
         if settings is not None and self.kind.settings_path is not None:
             differences.extend(
                 self._find_setting_differences(
-                    settings, vscode_setup.settings, self.kind.settings_path
+                    settings,
+                    vscode_setup.settings,
+                    (),
+                    self.kind.settings_path,
+                    vscode_setup,
                 )
             )
 
@@ -118,6 +124,9 @@ class VsCodeFile:
     def merge_from(self, vscode_setup: VsCodeSetup) -> None:
         """Merge the setup into the sections, the setup winning every difference.
 
+        Settings marked to append are added to: objects key by key, arrays by adding
+        the items they lack. Other settings are replaced as a whole.
+
         Args:
             vscode_setup: Setup to merge into the file.
 
@@ -131,7 +140,7 @@ class VsCodeFile:
             raise Error(f"{os.path.relpath(self.filepath)}: {error}") from None
 
         if settings is not None:
-            self._merge_settings(settings, vscode_setup.settings)
+            self._merge_settings(settings, vscode_setup.settings, (), vscode_setup)
 
         if extensions is not None:
             extensions.extend(self._find_missing_extensions(extensions, vscode_setup))
@@ -261,17 +270,25 @@ class VsCodeFile:
 
     @staticmethod
     def _find_setting_differences(
-        settings: dict[str, Any], reference: dict[str, Any], key_path: tuple[str, ...]
+        settings: dict[str, Any],
+        reference: dict[str, Any],
+        setting_path: tuple[str, ...],
+        file_path: tuple[str, ...],
+        vscode_setup: VsCodeSetup,
     ) -> list[str]:
         """List the settings that are missing or differ in value.
 
-        Objects are compared key by key.
+        Settings marked to append are compared by what the file lacks: objects key by
+        key, arrays item by item. Other settings are compared as a whole.
 
         Args:
             settings: Settings of the file.
             reference: Settings to compare with.
-            key_path: Key path of the settings in the file, which the keys in the
+            setting_path: Key path of the settings within all settings, which looks
+                up the merge markers.
+            file_path: Key path of the settings in the file, which the keys in the
                 differences start with.
+            vscode_setup: Setup holding the merge markers.
 
         Returns:
             The differences, each reading 'key: difference'.
@@ -279,36 +296,67 @@ class VsCodeFile:
         differences = []
 
         for key, value in reference.items():
-            value_path = (*key_path, key)
+            value_path = (*setting_path, key)
+            formatted_path = jsonc.format_key_path((*file_path, key))
+            appends = vscode_setup.appends(value_path)
 
             if key not in settings:
-                differences.append(f"{jsonc.format_key_path(value_path)}: missing")
-            elif isinstance(settings[key], dict) and isinstance(value, dict):
+                differences.append(f"{formatted_path}: missing")
+            elif (
+                appends and isinstance(settings[key], dict) and isinstance(value, dict)
+            ):
                 differences.extend(
                     VsCodeFile._find_setting_differences(
-                        settings[key], value, value_path
+                        settings[key],
+                        value,
+                        value_path,
+                        (*file_path, key),
+                        vscode_setup,
                     )
+                )
+            elif (
+                appends and isinstance(settings[key], list) and isinstance(value, list)
+            ):
+                differences.extend(
+                    f"{formatted_path}: missing {jsonc.format_value(item)}"
+                    for item in jsonc.find_missing_items(settings[key], value)
                 )
             elif not jsonc.are_equal(settings[key], value):
                 differences.append(
-                    f"{jsonc.format_key_path(value_path)}: "
+                    f"{formatted_path}: "
                     f"{jsonc.format_value(settings[key])}, expected {jsonc.format_value(value)}"
                 )
 
         return differences
 
     @staticmethod
-    def _merge_settings(settings: dict[str, Any], reference: dict[str, Any]) -> None:
+    def _merge_settings(
+        settings: dict[str, Any],
+        reference: dict[str, Any],
+        setting_path: tuple[str, ...],
+        vscode_setup: VsCodeSetup,
+    ) -> None:
         """Merge the reference into the settings.
 
-        Objects are merged key by key, other values are replaced as a whole.
+        Settings marked to append are added to: objects key by key, arrays by adding
+        the items they lack. Other settings are replaced as a whole.
 
         Args:
             settings: Settings to merge into, changed in place.
             reference: Settings to merge.
+            setting_path: Key path of the settings within all settings, which looks
+                up the merge markers.
+            vscode_setup: Setup holding the merge markers.
         """
         for key, value in reference.items():
-            if isinstance(settings.get(key), dict) and isinstance(value, dict):
-                VsCodeFile._merge_settings(settings[key], value)
+            value_path = (*setting_path, key)
+            current = settings.get(key)
+
+            if not vscode_setup.appends(value_path):
+                settings[key] = copy.deepcopy(value)
+            elif isinstance(current, dict) and isinstance(value, dict):
+                VsCodeFile._merge_settings(current, value, value_path, vscode_setup)
+            elif isinstance(current, list) and isinstance(value, list):
+                current.extend(copy.deepcopy(jsonc.find_missing_items(current, value)))
             else:
                 settings[key] = copy.deepcopy(value)

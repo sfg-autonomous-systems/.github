@@ -5,7 +5,13 @@
 // configurationFiles:  The files copied from /opt/sfg-contribution-tooling/share/config/.
 // ides:                The setup of each IDE, which is optional.
 //   vscode.extensions: The VS Code extensions added to the recommendations.
-//   vscode.settings:   The VS Code settings. Repeated values across languages must match.
+//   vscode.settings:   The VS Code settings, merged by the marker in front of each key:
+//                        "key":   Replaces the existing value. Languages that set the key must
+//                                 give it the same value.
+//                        ">>key": Appends to the existing value, which must be an object or an
+//                                 array: objects key by key, arrays by adding the items they
+//                                 lack. The values of all languages are combined.
+//                      Every instance of a key, nested ones included, must use the same marker.
 {
     "general": {
         "name": "General",
@@ -31,7 +37,7 @@
                 ],
                 "settings": {
                     "C_Cpp.clang_format_path": "/opt/sfg-contribution-tooling/bin/clang-format",
-                    "[c][cpp]": {
+                    ">>[c][cpp]": {
                         "editor.defaultFormatter": "ms-vscode.cpptools"
                     }
                 }
@@ -47,7 +53,7 @@
                     "josetr.cmake-language-support-vscode"
                 ],
                 "settings": {
-                    "[cmake]": {
+                    ">>[cmake]": {
                         "editor.defaultFormatter": "josetr.cmake-language-support-vscode"
                     }
                 }
@@ -62,12 +68,17 @@
         "ides": {
             "vscode": {
                 "extensions": [
-                    "dprint.dprint"
+                    "jkillian.custom-local-formatters"
                 ],
                 "settings": {
-                    "dprint.path": "/opt/sfg-contribution-tooling/bin/dprint",
-                    "[dockerfile][dockercompose]": {
-                        "editor.defaultFormatter": "dprint.dprint"
+                    ">>customLocalFormatters.formatters": [
+                        {
+                            "command": "/opt/sfg-contribution-tooling/bin/dprint fmt --stdin \"${file}\"",
+                            "languages": ["dockerfile", "dockercompose"]
+                        }
+                    ],
+                    ">>[dockerfile][dockercompose]": {
+                        "editor.defaultFormatter": "jkillian.custom-local-formatters"
                     }
                 }
             }
@@ -96,12 +107,17 @@
         "ides": {
             "vscode": {
                 "extensions": [
-                    "dprint.dprint"
+                    "jkillian.custom-local-formatters"
                 ],
                 "settings": {
-                    "dprint.path": "/opt/sfg-contribution-tooling/bin/dprint",
-                    "[json][jsonc]": {
-                        "editor.defaultFormatter": "dprint.dprint"
+                    ">>customLocalFormatters.formatters": [
+                        {
+                            "command": "/opt/sfg-contribution-tooling/bin/dprint fmt --stdin \"${file}\"",
+                            "languages": ["json", "jsonc"]
+                        }
+                    ],
+                    ">>[json][jsonc]": {
+                        "editor.defaultFormatter": "jkillian.custom-local-formatters"
                     }
                 }
             }
@@ -118,11 +134,11 @@
                     "rvben.rumdl"
                 ],
                 "settings": {
-                    "files.exclude": {
+                    ">>files.exclude": {
                         "**/.rumdl_cache": true
                     },
                     "rumdl.server.path": "/opt/sfg-contribution-tooling/bin/rumdl",
-                    "[markdown]": {
+                    ">>[markdown]": {
                         "editor.defaultFormatter": "rvben.rumdl"
                     }
                 }
@@ -143,7 +159,7 @@
                     "astral-sh.ty"
                 ],
                 "settings": {
-                    "files.exclude": {
+                    ">>files.exclude": {
                         "**/.ruff_cache": true
                     },
                     "python.languageServer": "Pylance",
@@ -154,9 +170,9 @@
                         "/opt/sfg-contribution-tooling/bin/ty"
                     ],
                     "ty.disableLanguageServices": true,
-                    "[python]": {
+                    ">>[python]": {
                         "editor.defaultFormatter": "charliermarsh.ruff",
-                        "editor.codeActionsOnSave": {
+                        ">>editor.codeActionsOnSave": {
                             "source.organizeImports.ruff": "explicit"
                         }
                     }
@@ -178,7 +194,7 @@
                 "settings": {
                     "bashIde.shellcheckPath": "/opt/sfg-contribution-tooling/bin/shellcheck",
                     "bashIde.shfmt.path": "/opt/sfg-contribution-tooling/bin/shfmt",
-                    "[shellscript]": {
+                    ">>[shellscript]": {
                         "editor.defaultFormatter": "mads-hartmann.bash-ide-vscode",
                         "editor.detectIndentation": false,
                         "editor.insertSpaces": true,
@@ -196,12 +212,17 @@
         "ides": {
             "vscode": {
                 "extensions": [
-                    "dprint.dprint"
+                    "jkillian.custom-local-formatters"
                 ],
                 "settings": {
-                    "dprint.path": "/opt/sfg-contribution-tooling/bin/dprint",
-                    "[toml]": {
-                        "editor.defaultFormatter": "dprint.dprint"
+                    ">>customLocalFormatters.formatters": [
+                        {
+                            "command": "/opt/sfg-contribution-tooling/bin/dprint fmt --stdin \"${file}\"",
+                            "languages": ["toml"]
+                        }
+                    ],
+                    ">>[toml]": {
+                        "editor.defaultFormatter": "jkillian.custom-local-formatters"
                     }
                 }
             }
@@ -215,10 +236,10 @@
         "ides": {
             "vscode": {
                 "extensions": [
-                    "dprint.dprint"
+                    "jkillian.custom-local-formatters"
                 ],
                 "settings": {
-                    "files.associations": {
+                    ">>files.associations": {
                         "*.urdf": "xml",
                         "*.xacro": "xml",
                         "*.srdf": "xml",
@@ -226,9 +247,14 @@
                         "*.world": "xml",
                         "*.launch": "xml"
                     },
-                    "dprint.path": "/opt/sfg-contribution-tooling/bin/dprint",
-                    "[xml]": {
-                        "editor.defaultFormatter": "dprint.dprint"
+                    ">>customLocalFormatters.formatters": [
+                        {
+                            "command": "/opt/sfg-contribution-tooling/bin/dprint fmt --stdin \"${file}\"",
+                            "languages": ["xml"]
+                        }
+                    ],
+                    ">>[xml]": {
+                        "editor.defaultFormatter": "jkillian.custom-local-formatters"
                     }
                 }
             }
@@ -242,12 +268,17 @@
         "ides": {
             "vscode": {
                 "extensions": [
-                    "dprint.dprint"
+                    "jkillian.custom-local-formatters"
                 ],
                 "settings": {
-                    "dprint.path": "/opt/sfg-contribution-tooling/bin/dprint",
-                    "[yaml]": {
-                        "editor.defaultFormatter": "dprint.dprint"
+                    ">>customLocalFormatters.formatters": [
+                        {
+                            "command": "/opt/sfg-contribution-tooling/bin/dprint fmt --stdin \"${file}\"",
+                            "languages": ["yaml"]
+                        }
+                    ],
+                    ">>[yaml]": {
+                        "editor.defaultFormatter": "jkillian.custom-local-formatters"
                     }
                 }
             }

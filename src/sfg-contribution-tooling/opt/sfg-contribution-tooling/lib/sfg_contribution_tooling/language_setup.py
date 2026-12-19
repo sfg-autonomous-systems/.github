@@ -51,7 +51,12 @@ class LanguageSetup:
             settings = cls._get_value(
                 key, raw_setup, ("ides", "vscode", "settings"), dict
             )
-            vscode = VsCodeSetup([(name, settings)], extensions, settings)
+            try:
+                vscode = VsCodeSetup.from_raw(name, extensions, settings)
+            except Error as error:
+                raise Error(
+                    f"{key}: invalid setup: ides.vscode.settings.{error}"
+                ) from None
 
         return cls(key, name, ConfigurationFiles(configuration_files), vscode)
 
