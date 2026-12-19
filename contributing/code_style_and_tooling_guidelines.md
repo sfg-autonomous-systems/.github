@@ -135,4 +135,4 @@ The settings and extensions of each language are in [`language-setups.jsonc`](..
 > ty and Bash IDE look for `ty.toml` and `.shellcheckrc` only in the VS Code workspace directory and its parent directories. Open the repository root as the workspace.
 
 > [!warning]
-> Configure each tool in exactly one place. Do not additionally add `[tool.ruff]`, `[tool.rumdl]` or `[tool.ty]` sections to a `pyproject.toml`: `ruff.toml`, `.rumdl.toml` and `ty.toml` take precedence and such sections are ignored.
+> Configure each tool in exactly one place. Do not additionally add `[tool.ruff]`, `[tool.rumdl]`, or `[tool.ty]` sections to a `pyproject.toml`: `ruff.toml`, `.rumdl.toml`, and `ty.toml` take precedence and such sections are ignored.
