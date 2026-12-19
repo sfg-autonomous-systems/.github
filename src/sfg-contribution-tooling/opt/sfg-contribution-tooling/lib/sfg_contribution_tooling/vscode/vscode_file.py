@@ -242,7 +242,7 @@ class VsCodeFile:
             Error: If dprint cannot be run or fails.
         """
         try:
-            return dprint.fmt(text, self.filepath.name)
+            return dprint.format(text, self.filepath.name)
         except Error as error:
             raise Error(f"{os.path.relpath(self.filepath)}: {error}") from None
 
