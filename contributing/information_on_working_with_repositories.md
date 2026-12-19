@@ -86,7 +86,7 @@ The update command dropped comments above the first setting, so a second run rep
 
 Make each change on its own branch and merge it through a pull request:
 
-- Name the branch `<type>/<source branch>/<description>`, where `<type>` is one of the commit types above, `<source branch>` is the branch you started from and `<description>` is a few lowercase words separated by hyphens.
+- Name the branch `<type>/<source branch>/<description>`, where `<type>` is one of the commit types above, `<source branch>` is the branch you started from, and `<description>` is a few lowercase words separated by hyphens.
 - Open the pull request into the source branch named in the branch name.
 
 The branch name thus shows what kind of change it holds and which branch it goes back into.
