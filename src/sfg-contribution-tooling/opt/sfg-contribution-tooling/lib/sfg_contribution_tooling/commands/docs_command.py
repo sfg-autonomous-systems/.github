@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import shutil
+import sys
 import textwrap
 from typing import TYPE_CHECKING
 
@@ -30,22 +31,28 @@ class DocsCommand(Command):
         self._docs = docs
 
     def run(self, args: argparse.Namespace) -> int:
+        # Piped output keeps each paragraph on one line, for agents and pagers.
+        width = shutil.get_terminal_size().columns if sys.stdout.isatty() else None
+
         if args.topic is not None:
-            print(self._docs.render(args.topic), end="")
+            print(self._docs.render(args.topic, width), end="")
             return 0
 
-        width = max(len(topic) for topic in self._docs.topics)
+        topic_width = max(len(topic) for topic in self._docs.topics)
         # Indenting the description by the width of the topics would leave little
         # room for it in narrow terminals.
         description_indent = " " * 6
         print("Topics of the contribution guidelines:\n")
 
         for topic in self._docs.topics:
-            print(f"  {topic.ljust(width)}  {self._docs.get_title(topic)}")
+            description = self._docs.get_description(topic)
+            print(f"  {topic.ljust(topic_width)}  {self._docs.get_title(topic)}")
             print(
-                textwrap.fill(
-                    self._docs.get_description(topic),
-                    width=shutil.get_terminal_size().columns,
+                description_indent + description
+                if width is None
+                else textwrap.fill(
+                    description,
+                    width=width,
                     initial_indent=description_indent,
                     subsequent_indent=description_indent,
                 )

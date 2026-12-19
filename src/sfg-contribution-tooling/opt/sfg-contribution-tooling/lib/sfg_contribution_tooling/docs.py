@@ -96,11 +96,13 @@ class Docs:
         sentence, separator, _ = text.partition(". ")
         return f"{sentence}." if separator else text
 
-    def render(self, topic: str) -> str:
+    def render(self, topic: str, width: int | None = None) -> str:
         """Render a topic as Markdown for the terminal.
 
         Args:
             topic: Name of the topic.
+            width: Width to wrap paragraphs, list items and block quotes to, or None
+                to keep each on one line. Code blocks and tables are not wrapped.
 
         Returns:
             The topic with its links written as plain text.
@@ -109,7 +111,7 @@ class Docs:
             Error: If an omit guard of the topic is not closed or not opened, or if
                 rumdl fails.
         """
-        return DocsRenderer(self, topic).render(self._read(topic))
+        return DocsRenderer(self, topic).render(self._read(topic), width)
 
     def _read(self, topic: str) -> str:
         return (self._directory / self._relative_paths[topic]).read_text(

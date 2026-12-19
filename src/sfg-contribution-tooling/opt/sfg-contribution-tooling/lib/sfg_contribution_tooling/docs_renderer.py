@@ -45,11 +45,13 @@ class DocsRenderer:
             f"{self._DOCS_REPOSITORY_DIRECTORY}/{docs.get_relative_path(topic)}"
         )
 
-    def render(self, text: str) -> str:
+    def render(self, text: str, width: int | None = None) -> str:
         """Render a topic as Markdown for the terminal.
 
         Args:
             text: The topic.
+            width: Width to wrap paragraphs, list items and block quotes to, or None
+                to keep each on one line. Code blocks and tables are not wrapped.
 
         Returns:
             The topic with its links written as plain text.
@@ -58,7 +60,7 @@ class DocsRenderer:
             Error: If an omit guard of the topic is not closed or not opened, or if
                 rumdl fails.
         """
-        text = self._omit(text)
+        text = self._remove_omitted(text)
         # Turns reference links, autolinks and bare URLs into inline links, so that
         # only those are left to rewrite.
         text = rumdl.fix(
@@ -86,9 +88,16 @@ class DocsRenderer:
         )
         # Collapses the blank lines left behind and aligns the tables, as rewritten
         # links change the widths of their cells.
-        return rumdl.fix(text, ["MD012", "MD047", "MD060"], ['MD060.style="aligned"'])
+        rules = ["MD012", "MD047", "MD060"]
+        options = ['MD060.style="aligned"']
 
-    def _omit(self, text: str) -> str:
+        if width is not None:
+            rules.append("MD013")
+            options += [f"MD013.line-length={width}", "MD013.reflow=true"]
+
+        return rumdl.fix(text, rules, options)
+
+    def _remove_omitted(self, text: str) -> str:
         kept: list[str] = []
         is_omitting = False
 
@@ -159,10 +168,10 @@ class DocsRenderer:
         if link.startswith("!"):
             return text
 
-        target = self._resolve(DocsRenderer._strip_title(destination))
+        target = self._resolve_link(DocsRenderer._strip_title(destination))
         return DocsRenderer._format_link(text, target)
 
-    def _resolve(self, destination: str) -> str | None:
+    def _resolve_link(self, destination: str) -> str | None:
         """Get the target of a link destination.
 
         Args:
