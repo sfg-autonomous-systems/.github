@@ -39,11 +39,9 @@ class InitTest(CliTestCase):
     def test_init_creates_agents_md_only_with_option(self) -> None:
         """AGENTS.md is created with --agents-md, and not by default."""
         self.run_cli("init")
-
         self.assertFalse((self.directory / "AGENTS.md").exists())
 
         self.run_cli("init", "--agents-md")
-
         self.assertEqual(
             (self.directory / "AGENTS.md").read_bytes(),
             (CONFIG_DIRECTORY / "AGENTS.md").read_bytes(),
