@@ -1,4 +1,4 @@
-"""Docs suite: Listing and printing the guides of the contribution guidelines."""
+"""Docs suite: Listing and printing the topics of the contribution guidelines."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from tests.support import PROGRAM_NAME, REPOSITORY_ROOT, CliTestCase
 
 CONTRIBUTING_DIRECTORY = REPOSITORY_ROOT / "contributing"
 
-# The guides of the repository, which the package must ship.
+# The topics of the repository, which the package must ship.
 TOPICS = sorted(
     filepath.relative_to(CONTRIBUTING_DIRECTORY)
     .as_posix()
@@ -31,18 +31,28 @@ INSTALLED_FILE_TARGET = re.compile(rf"\((/opt/{PROGRAM_NAME}/[^)]+)\)")
 
 class DocsTest(CliTestCase):
     def test_docs_lists_topics(self) -> None:
-        """Without a topic, docs lists exactly the guides of the repository."""
+        """Without a topic, docs lists exactly the topics of the repository."""
         result = self.run_cli("docs")
         listed = [
             line.split()[0]
             for line in result.stdout.splitlines()
-            if line.startswith("  ")
+            if line.startswith("  ") and not line.startswith("   ")
         ]
 
         self.assertEqual(listed, TOPICS)
 
+    def test_docs_lists_descriptions(self) -> None:
+        """Every listed topic has a description of one sentence below its title."""
+        entries = re.split(r"(?m)^  (?=\S)", self.run_cli("docs").stdout)[1:]
+
+        for topic, entry in zip(TOPICS, entries):
+            with self.subTest(topic=topic):
+                description = " ".join(entry.split("\n\n")[0].splitlines()[1:])
+
+                self.assertTrue(description.strip().endswith("."), entry)
+
     def test_docs_prints_topic(self) -> None:
-        """A topic prints its guide, starting with the heading of the guide."""
+        """A topic prints its file, starting with the first line of the file."""
         heading = (
             (CONTRIBUTING_DIRECTORY / "style" / "c_cpp.md").read_text().splitlines()[0]
         )
@@ -57,7 +67,7 @@ class DocsTest(CliTestCase):
         self.assertIn("style/c-cpp", result.stderr)
 
     def test_docs_rewrites_all_links(self) -> None:
-        """No guide prints Markdown link syntax or a guard outside code."""
+        """No topic prints Markdown link syntax or a guard outside code."""
         for topic in TOPICS:
             with self.subTest(topic=topic):
                 prose = CODE_SPAN.sub(

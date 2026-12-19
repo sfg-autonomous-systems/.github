@@ -9,10 +9,10 @@ if TYPE_CHECKING:
 
 
 class Docs:
-    """The guides of the contribution guidelines, each a topic named by its path.
+    """The topics of the contribution guidelines, one Markdown file each.
 
-    A topic is the path of the guide relative to the docs directory, without the .md
-    suffix and with dashes instead of underscores, e.g. style/c-cpp.
+    A topic is named by the path of its file relative to the docs directory, without
+    the .md suffix and with dashes instead of underscores, e.g. style/c-cpp.
     """
 
     @property
@@ -31,22 +31,22 @@ class Docs:
 
     @staticmethod
     def topic_of(relative_path: str) -> str:
-        """Get the topic of a guide.
+        """Get the name of a topic from the path of its file.
 
         Args:
-            relative_path: Path of the guide relative to the docs directory, with
+            relative_path: Path of the file relative to the docs directory, with
                 forward slashes.
 
         Returns:
-            The topic.
+            The name of the topic.
         """
         return relative_path.removesuffix(".md").replace("_", "-")
 
     def get_relative_path(self, topic: str) -> str:
-        """Get the path of a guide relative to the docs directory.
+        """Get the path of the file of a topic relative to the docs directory.
 
         Args:
-            topic: Topic of the guide.
+            topic: Name of the topic.
 
         Returns:
             The path, with forward slashes.
@@ -54,13 +54,13 @@ class Docs:
         return self._relative_paths[topic]
 
     def get_title(self, topic: str) -> str:
-        """Get the first level-one heading of a guide.
+        """Get the first level-one heading of a topic.
 
         Args:
-            topic: Topic of the guide.
+            topic: Name of the topic.
 
         Returns:
-            The heading without its marker, or the topic if the guide has none.
+            The heading without its marker, or the name if the topic has none.
         """
         for line in self._read(topic).splitlines():
             if line.startswith("# "):
@@ -68,17 +68,45 @@ class Docs:
 
         return topic
 
-    def render(self, topic: str) -> str:
-        """Render a guide as Markdown for the terminal.
+    def get_description(self, topic: str) -> str:
+        """Get the first sentence of the paragraph below the title of a topic.
 
         Args:
-            topic: Topic of the guide.
+            topic: Name of the topic.
 
         Returns:
-            The guide with its links written as plain text.
+            The sentence with its links written as plain text, or an empty string if
+            a heading follows the title directly.
 
         Raises:
-            Error: If an omit guard of the guide is not closed or not opened, or if
+            Error: If rendering the topic fails.
+        """
+        paragraph: list[str] = []
+        is_below_title = False
+
+        for line in self.render(topic).splitlines():
+            if not is_below_title:
+                is_below_title = line.startswith("# ")
+            elif line.startswith("#") or (paragraph and not line.strip()):
+                break
+            elif line.strip() and not line.startswith("<!--"):
+                paragraph.append(line.strip())
+
+        text = " ".join(paragraph)
+        sentence, separator, _ = text.partition(". ")
+        return f"{sentence}." if separator else text
+
+    def render(self, topic: str) -> str:
+        """Render a topic as Markdown for the terminal.
+
+        Args:
+            topic: Name of the topic.
+
+        Returns:
+            The topic with its links written as plain text.
+
+        Raises:
+            Error: If an omit guard of the topic is not closed or not opened, or if
                 rumdl fails.
         """
         return DocsRenderer(self, topic).render(self._read(topic))

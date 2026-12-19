@@ -14,11 +14,11 @@ if TYPE_CHECKING:
 
 
 class DocsRenderer:
-    """Writes the links of one guide as plain text, parsing the guide with rumdl.
+    """Writes the links of one topic as plain text, parsing the topic with rumdl.
 
     A link becomes "text (target)", or the quoted target alone if its text is the
-    target. The target is the docs command of another guide, the path of an
-    installed file or a URL. Links to sections of the same guide keep only their
+    target. The target is the docs command of another topic, the path of an
+    installed file or a URL. Links to sections of the same topic keep only their
     text, and images only their alt text.
     """
 
@@ -27,7 +27,7 @@ class DocsRenderer:
     _OMIT_START: ClassVar[str] = "<!-- docs: omit -->"
     _OMIT_END: ClassVar[str] = "<!-- docs: end -->"
 
-    # Repository directory of the guides, and the installed directories of other
+    # Repository directory of the topics, and the installed directories of other
     # files.
     _DOCS_REPOSITORY_DIRECTORY: ClassVar[str] = "contributing"
     _INSTALLED_REPOSITORY_DIRECTORIES: ClassVar[dict[str, Path]] = {
@@ -40,22 +40,22 @@ class DocsRenderer:
     def __init__(self, docs: Docs, topic: str) -> None:
         self._docs = docs
         self._topic = topic
-        # Relative links resolve against the place of the guide in the repository.
+        # Relative links resolve against the place of the topic in the repository.
         self._repository_path = (
             f"{self._DOCS_REPOSITORY_DIRECTORY}/{docs.get_relative_path(topic)}"
         )
 
     def render(self, text: str) -> str:
-        """Render a guide as Markdown for the terminal.
+        """Render a topic as Markdown for the terminal.
 
         Args:
-            text: The guide.
+            text: The topic.
 
         Returns:
-            The guide with its links written as plain text.
+            The topic with its links written as plain text.
 
         Raises:
-            Error: If an omit guard of the guide is not closed or not opened, or if
+            Error: If an omit guard of the topic is not closed or not opened, or if
                 rumdl fails.
         """
         text = self._omit(text)
@@ -121,11 +121,11 @@ class DocsRenderer:
         A link containing an image is reported without a range and stays unchanged.
 
         Args:
-            text: The guide, with only inline links.
+            text: The topic, with only inline links.
             warnings: The warnings of rumdl.
 
         Returns:
-            The guide with the reported links rewritten.
+            The topic with the reported links rewritten.
         """
         ranges = [
             (warning["fix"]["range"]["start"], warning["fix"]["range"]["end"])
@@ -166,10 +166,10 @@ class DocsRenderer:
         """Get the target of a link destination.
 
         Args:
-            destination: Destination of the link, absolute or relative to the guide.
+            destination: Destination of the link, absolute or relative to the topic.
 
         Returns:
-            The target, or None for a section of the same guide or no destination.
+            The target, or None for a section of the same topic or no destination.
         """
         if "://" in destination or destination.startswith("mailto:"):
             return destination

@@ -1,5 +1,7 @@
 # Information on Working with Repositories
 
+How to clone repositories with their submodules, add submodules and write commit messages.
+
 ## Clone Using `--recurse-submodule`
 
 Many repositories withing the SFG project are interconnected, i.e. they embed each other as [git submodules](https://git-scm.com/book/en/v2/Git-Tools-Submodules) in order to promote reusability. Therefore, **it is essential that whenever you clone a repository you use the option `--recurse-submodule`**:
