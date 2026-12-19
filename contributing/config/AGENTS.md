@@ -1,13 +1,9 @@
 # Agent Instructions
 
-Follow the SFG Autonomous Systems contribution guidelines for all work in this repository, such as code style, tooling, commit messages, branches, and pull requests.
+Instructions for coding agents working in this repository.
 
-Read them with `sfg-contribution-tooling docs`, which is the source of truth.
+## SFG Contribution Tooling
 
-## If the Command Is Missing
+Follow the SFG Autonomous Systems contribution guidelines for all work in this repository, such as code style, tooling, commit messages, branches, and pull requests. Read them with `sfg-contribution-tooling docs`, which is the source of truth.
 
-If `sfg-contribution-tooling` is not installed, ask the user whether to install it, and only install it if they agree. To install it, [add the SFG APT repository](https://github.com/sfg-autonomous-systems/sfg_apt_repo#add-the-apt-repository), then run:
-
-```bash
-sudo apt install sfg-contribution-tooling
-```
+If `sfg-contribution-tooling` is not installed, do not install it. Tell the user that this file asks you to use it, and point them to the [installation instructions](https://github.com/sfg-autonomous-systems/.github/blob/main/contributing/code_style_and_tooling_guidelines.md#tools).
