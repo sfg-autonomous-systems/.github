@@ -9,6 +9,22 @@ class UnexpectedTypeError(Error):
     """A section or one of its parents has the wrong JSON type."""
 
 
+class InvalidValueError(Error):
+    """A value of the data file is invalid.
+
+    'key_path' leads to the value from where the error was raised. Callers that
+    catch it add their own keys in front with 'prefixed' and raise it again.
+    """
+
+    def __init__(self, key_path: tuple[str, ...], reason: str) -> None:
+        super().__init__(reason)
+        self.key_path = key_path
+        self.reason = reason
+
+    def prefixed(self, *keys: str) -> InvalidValueError:
+        return InvalidValueError((*keys, *self.key_path), self.reason)
+
+
 class SettingConflictError(Error):
     """A setting has different values that cannot be appended to each other."""
 
