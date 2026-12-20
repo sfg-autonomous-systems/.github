@@ -5,7 +5,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from sfg_contribution_tooling import constants, jsonc
-from sfg_contribution_tooling.errors import Error, SettingConflictError
+from sfg_contribution_tooling.errors import (
+    Error,
+    InvalidValueError,
+    SettingConflictError,
+)
 from sfg_contribution_tooling.vscode.merge_strategy import MergeStrategy
 
 if TYPE_CHECKING:
@@ -38,35 +42,26 @@ class VsCodeSetup:
 
     @classmethod
     def from_raw(
-        cls,
-        key: str,
-        name: str,
-        extensions: list[str],
-        raw_settings: dict[str, Any],
-        settings_key_path: tuple[str, ...],
+        cls, name: str, extensions: list[str], raw_settings: dict[str, Any]
     ) -> VsCodeSetup:
         """Create the setup of one language, taking the append markers off its keys.
 
         Args:
-            key: Key of the language setup in the data file, used in error messages.
             name: Name of the language, for the comment above its settings.
             extensions: The VS Code extensions of the language.
             raw_settings: The settings as written in the data file.
-            settings_key_path: Key path of the settings in the language setup, used in
-                error messages.
 
         Returns:
             The setup of the language.
 
         Raises:
-            Error: If a marker marks a value that is neither an object nor an array,
-                or a key is given with and without a marker. The error names the key
-                of the language setup but not the data file; the caller adds it.
+            InvalidValueError: If a marker marks a value that is neither an object nor
+                an array, or a key is given with and without a marker. Its key path
+                starts within the settings.
         """
+        # The merge strategy of each setting by its key path, nested settings included.
         strategies: dict[tuple[str, ...], MergeStrategy] = {}
-        settings = cls._strip_markers(
-            raw_settings, (), strategies, f"{key}: invalid setup", settings_key_path
-        )
+        settings = cls._strip_markers(raw_settings, (), strategies)
 
         return cls([(name, settings)], list(extensions), settings, strategies)
 
@@ -92,6 +87,8 @@ class VsCodeSetup:
         sections: list[tuple[str, dict[str, Any]]] = []
         extensions: dict[str, str] = {}
         settings: dict[str, Any] = {}
+        # The merge strategy and first language of each setting by its key path,
+        # nested settings included.
         origins: dict[tuple[str, ...], VsCodeSetup.SettingOrigin] = {}
 
         for language_setup in language_setups:
@@ -200,8 +197,6 @@ class VsCodeSetup:
         raw_settings: dict[str, Any],
         key_path: tuple[str, ...],
         strategies: dict[tuple[str, ...], MergeStrategy],
-        error_prefix: str,
-        raw_key_path: tuple[str, ...],
     ) -> dict[str, Any]:
         """Return the settings without append markers, noting each merge strategy.
 
@@ -210,45 +205,46 @@ class VsCodeSetup:
             key_path: Key path of the settings within all settings.
             strategies: Merge strategy of each key path. Updated with the keys of the
                 settings and of their nested objects.
-            error_prefix: Start of error messages, naming the language setup.
-            raw_key_path: Key path of the settings in the language setup as written,
-                markers included, used in error messages.
 
         Returns:
             A copy of the settings with the markers taken off their keys.
 
         Raises:
-            Error: If a marker marks a value that is neither an object nor an array,
-                or a key is given with and without a marker.
+            InvalidValueError: If a marker marks a value that is neither an object nor
+                an array, or a key is given with and without a marker. Its key path
+                starts within the raw settings and keeps the markers.
         """
         settings: dict[str, Any] = {}
 
         for raw_key, value in raw_settings.items():
             strategy, key = MergeStrategy.from_key(raw_key)
             value_path = (*key_path, key)
-            raw_value_path = (*raw_key_path, raw_key)
-            error_start = f"{error_prefix}: {jsonc.format_key_path(raw_value_path)}"
 
             if key in settings:
-                raise Error(
-                    f"{error_start}: given with and without the "
-                    f"'{constants.APPEND_MARKER}' marker"
+                raise InvalidValueError(
+                    (raw_key,),
+                    f"given with and without the '{constants.APPEND_MARKER}' marker",
                 )
 
             if strategy is MergeStrategy.Append and not isinstance(value, (dict, list)):
-                raise Error(
-                    f"{error_start}: the '{constants.APPEND_MARKER}' marker needs an "
-                    f"object or an array, found {jsonc.describe_type(value)}"
+                raise InvalidValueError(
+                    (raw_key,),
+                    f"the '{constants.APPEND_MARKER}' marker needs an object or an "
+                    f"array, found {jsonc.describe_type(value)}",
                 )
 
             strategies[value_path] = strategy
 
-            if isinstance(value, dict):
-                settings[key] = VsCodeSetup._strip_markers(
-                    value, value_path, strategies, error_prefix, raw_value_path
-                )
-            else:
+            if not isinstance(value, dict):
                 settings[key] = copy.deepcopy(value)
+                continue
+
+            try:
+                settings[key] = VsCodeSetup._strip_markers(
+                    value, value_path, strategies
+                )
+            except InvalidValueError as error:
+                raise error.prefixed(raw_key) from None
 
         return settings
 
