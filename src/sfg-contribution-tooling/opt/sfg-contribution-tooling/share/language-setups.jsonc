@@ -9,7 +9,7 @@
 //                        "key":   Replaces the existing value. Languages that set the key must
 //                                 give it the same value.
 //                        ">>key": Appends to the existing value, which must be an object or an
-//                                 array: objects key by key, arrays by adding the items they
+//                                 array. Objects merge key by key. Arrays get the items they
 //                                 lack. The values of all languages are combined.
 //                      Every instance of a key, nested ones included, must use the same marker.
 {

@@ -15,5 +15,10 @@ DOCS_DIRECTORY = INSTALL_PREFIX / "share" / "docs"
 DPRINT_BINARY = INSTALL_PREFIX / "bin" / "dprint"
 RUMDL_BINARY = INSTALL_PREFIX / "bin" / "rumdl"
 
+# The key of the language setup in the data file that is always set up.
+GENERAL_LANGUAGE_KEY = "general"
+# Marks a setting in the data file whose value is appended to instead of replaced.
+APPEND_MARKER = ">>"
+
 # Links in the docs to repository files that are not installed point here.
 REPOSITORY_URL = "https://github.com/sfg-autonomous-systems/.github/blob/main"

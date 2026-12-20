@@ -98,9 +98,6 @@ See `sfg-contribution-tooling init --help` for what it does and its options.
 The settings and extensions of each language are in [`language-setups.jsonc`](../src/sfg-contribution-tooling/opt/sfg-contribution-tooling/share/language-setups.jsonc), for reference only.
 
 > [!warning]
-> Custom Local Formatters runs the formatters only in a trusted workspace. Trust the repository when VS Code asks, or formatting on save does nothing.
-
-> [!warning]
 > ty and Bash IDE look for `ty.toml` and `.shellcheckrc` only in the VS Code workspace directory and its parent directories. Open the repository root as the workspace.
 
 > [!warning]

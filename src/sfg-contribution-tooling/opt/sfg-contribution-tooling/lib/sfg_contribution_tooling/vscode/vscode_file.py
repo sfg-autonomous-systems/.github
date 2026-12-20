@@ -8,7 +8,7 @@ from sfg_contribution_tooling import files, jsonc
 from sfg_contribution_tooling.errors import Error, UnexpectedTypeError
 from sfg_contribution_tooling.tools import dprint
 from sfg_contribution_tooling.vscode.file_kind import FileKind
-from sfg_contribution_tooling.vscode.vscode_setup import merge_settings
+from sfg_contribution_tooling.vscode.merge_strategy import MergeStrategy
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -83,9 +83,9 @@ class VsCodeFile:
     def find_differences(self, vscode_setup: VsCodeSetup) -> list[str]:
         """List the settings and extensions the file lacks or sets differently.
 
-        Differences read 'key: difference'. Settings marked to append are compared by
-        what the file lacks: objects key by key, arrays item by item. Other settings
-        are compared as a whole.
+        Differences read 'key: difference'. Appended settings are compared by what the
+        file lacks. Objects are compared key by key, arrays item by item. Replaced
+        settings are compared as a whole.
 
         Args:
             vscode_setup: Setup to compare the file with.
@@ -124,8 +124,8 @@ class VsCodeFile:
     def merge_from(self, vscode_setup: VsCodeSetup) -> None:
         """Merge the setup into the sections, the setup winning every difference.
 
-        Settings marked to append are added to: objects key by key, arrays by adding
-        the items they lack. Other settings are replaced as a whole.
+        Appended settings are added to the existing values. Replaced settings replace
+        them.
 
         Args:
             vscode_setup: Setup to merge into the file.
@@ -140,7 +140,7 @@ class VsCodeFile:
             raise Error(f"{os.path.relpath(self.filepath)}: {error}") from None
 
         if settings is not None:
-            merge_settings(settings, vscode_setup.settings, vscode_setup.markers)
+            vscode_setup.merge_into(settings)
 
         if extensions is not None:
             extensions.extend(self._find_missing_extensions(extensions, vscode_setup))
@@ -270,61 +270,62 @@ class VsCodeFile:
 
     @staticmethod
     def _find_setting_differences(
-        settings: dict[str, Any],
-        reference: dict[str, Any],
-        setting_path: tuple[str, ...],
-        file_path: tuple[str, ...],
+        file_settings: dict[str, Any],
+        reference_settings: dict[str, Any],
+        setting_key_path: tuple[str, ...],
+        file_key_path: tuple[str, ...],
         vscode_setup: VsCodeSetup,
     ) -> list[str]:
         """List the settings that are missing or differ in value.
 
-        Settings marked to append are compared by what the file lacks: objects key by
-        key, arrays item by item. Other settings are compared as a whole.
+        Appended settings are compared by what the file lacks. Objects are compared key
+        by key, arrays item by item. Replaced settings are compared as a whole.
 
         Args:
-            settings: Settings of the file.
-            reference: Settings to compare with.
-            setting_path: Key path of the settings within all settings, which looks
-                up the merge markers.
-            file_path: Key path of the settings in the file, which the keys in the
+            file_settings: Settings of the file.
+            reference_settings: Settings to compare with.
+            setting_key_path: Key path of the settings within all settings, which looks
+                up their merge strategies.
+            file_key_path: Key path of the settings in the file, which the keys in the
                 differences start with.
-            vscode_setup: Setup holding the merge markers.
+            vscode_setup: Setup holding the merge strategies.
 
         Returns:
             The differences, each reading 'key: difference'.
         """
         differences = []
 
-        for key, value in reference.items():
-            value_path = (*setting_path, key)
-            formatted_path = jsonc.format_key_path((*file_path, key))
-            appends = vscode_setup.markers.get(value_path, False)
+        for key, value in reference_settings.items():
+            value_path = (*setting_key_path, key)
+            formatted_path = jsonc.format_key_path((*file_key_path, key))
+            strategy = vscode_setup.strategies.get(value_path, MergeStrategy.Replace)
+            current = file_settings.get(key)
 
-            if key not in settings:
+            if key not in file_settings:
                 differences.append(f"{formatted_path}: missing")
             elif (
-                appends and isinstance(settings[key], dict) and isinstance(value, dict)
+                strategy is MergeStrategy.Append
+                and isinstance(current, dict)
+                and isinstance(value, dict)
             ):
                 differences.extend(
                     VsCodeFile._find_setting_differences(
-                        settings[key],
-                        value,
-                        value_path,
-                        (*file_path, key),
-                        vscode_setup,
+                        current, value, value_path, (*file_key_path, key), vscode_setup
                     )
                 )
             elif (
-                appends and isinstance(settings[key], list) and isinstance(value, list)
+                strategy is MergeStrategy.Append
+                and isinstance(current, list)
+                and isinstance(value, list)
             ):
                 differences.extend(
                     f"{formatted_path}: missing {jsonc.format_value(item)}"
-                    for item in jsonc.find_missing_items(settings[key], value)
+                    for item in jsonc.find_missing_items(current, value)
                 )
-            elif not jsonc.are_equal(settings[key], value):
+            elif not jsonc.are_equal(current, value):
                 differences.append(
                     f"{formatted_path}: "
-                    f"{jsonc.format_value(settings[key])}, expected {jsonc.format_value(value)}"
+                    f"{jsonc.format_value(current)}, expected {jsonc.format_value(value)}"
                 )
 
         return differences

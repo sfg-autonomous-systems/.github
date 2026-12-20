@@ -17,6 +17,9 @@ from tests.support import INSTALL_PREFIX
 sys.path.insert(0, str(INSTALL_PREFIX / "lib"))
 errors = importlib.import_module("sfg_contribution_tooling.errors")
 language_setups = importlib.import_module("sfg_contribution_tooling.language_setups")
+merge_strategy = importlib.import_module(
+    "sfg_contribution_tooling.vscode.merge_strategy"
+)
 vscode_setup = importlib.import_module("sfg_contribution_tooling.vscode.vscode_setup")
 
 
@@ -75,7 +78,10 @@ class LanguageSetupsTest(unittest.TestCase):
             combined.settings,
             {"[python]": {"editor.codeActionsOnSave": {"a": "explicit"}}},
         )
-        self.assertTrue(combined.markers[("[python]", "editor.codeActionsOnSave")])
+        self.assertIs(
+            combined.strategies[("[python]", "editor.codeActionsOnSave")],
+            merge_strategy.MergeStrategy.Append,
+        )
 
     def test_appended_arrays_combine_without_repeating_items(self) -> None:
         """Arrays marked to append combine, each item once."""
