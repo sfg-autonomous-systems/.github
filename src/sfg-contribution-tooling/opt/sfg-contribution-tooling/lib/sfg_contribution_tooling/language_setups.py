@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from typing import TYPE_CHECKING
 
-from sfg_contribution_tooling import files, jsonc
+from sfg_contribution_tooling import constants, files, jsonc
 from sfg_contribution_tooling.errors import Error
 from sfg_contribution_tooling.language_setup import LanguageSetup
 from sfg_contribution_tooling.vscode.vscode_setup import VsCodeSetup
@@ -15,8 +15,6 @@ if TYPE_CHECKING:
 
 class LanguageSetups:
     """Language setups in the order of the data file, the general setup first."""
-
-    _GENERAL_KEY = "general"
 
     @property
     def general(self) -> LanguageSetup:
@@ -49,9 +47,12 @@ class LanguageSetups:
         except Error as error:
             raise Error(f"{os.path.relpath(filepath)}: {error}") from None
 
-        if not isinstance(raw_setups, dict) or cls._GENERAL_KEY not in raw_setups:
+        if (
+            not isinstance(raw_setups, dict)
+            or constants.GENERAL_LANGUAGE_KEY not in raw_setups
+        ):
             raise Error(
-                f"{filepath}: expected an object with a '{cls._GENERAL_KEY}' entry"
+                f"{filepath}: expected an object with a '{constants.GENERAL_LANGUAGE_KEY}' entry"
             )
 
         try:
@@ -63,7 +64,7 @@ class LanguageSetups:
             raise Error(f"{filepath}: {error}") from None
 
         # The general setup comes first wherever it is in the data file.
-        setups.sort(key=lambda setup: setup.key != cls._GENERAL_KEY)
+        setups.sort(key=lambda setup: setup.key != constants.GENERAL_LANGUAGE_KEY)
 
         # Combines all language setups once, so a conflict fails regardless of which
         # languages are chosen.
