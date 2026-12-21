@@ -41,17 +41,16 @@ class FileKind(enum.Enum):
 
     @classmethod
     def from_path(cls, filepath: Path) -> FileKind:
-        """Return the kind of a file by its name.
+        """Return the kind of a file by its filename.
 
         Args:
-            filepath: The file, of which only the name is used.
+            filepath: The filepath, of which only the filename is used.
 
         Returns:
-            The kind matching the file name.
+            The kind matching the filename.
 
         Raises:
-            Error: If the name is not settings.json, extensions.json, devcontainer.json
-                or .devcontainer.json.
+            Error: If the filename is not one of the expected ones.
         """
         match filepath.name:
             case "settings.json":
@@ -63,5 +62,5 @@ class FileKind(enum.Enum):
             case _:
                 raise Error(
                     f"{os.path.relpath(filepath)}: expected a file named "
-                    "settings.json, extensions.json, devcontainer.json or .devcontainer.json"
+                    "'settings.json', 'extensions.json', 'devcontainer.json' or '.devcontainer.json'"
                 )

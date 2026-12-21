@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 
 class LanguageSetups:
-    """Language setups in the order of the data file, the general setup first."""
+    """Setups in the order of the language setups file, the general setup first."""
 
     @property
     def general(self) -> LanguageSetup:
@@ -28,10 +28,10 @@ class LanguageSetups:
 
     @classmethod
     def read(cls, filepath: Path) -> LanguageSetups:
-        """Read the data file and check that its language setups can be combined.
+        """Read the language setups file and check that its setups can be combined.
 
         Args:
-            filepath: Data file to read.
+            filepath: Language setups file to read.
 
         Returns:
             The language setups, the general setup first.
@@ -63,7 +63,7 @@ class LanguageSetups:
         except Error as error:
             raise Error(f"{filepath}: {error}") from None
 
-        # The general setup comes first wherever it is in the data file.
+        # The general setup comes first wherever it is in the language setups file.
         setups.sort(key=lambda setup: setup.key != constants.GENERAL_LANGUAGE_KEY)
 
         # Combines all language setups once, so a conflict fails regardless of which
@@ -73,7 +73,7 @@ class LanguageSetups:
         return cls(setups)
 
     def get_selectable_keys(self) -> list[str]:
-        """Return the keys of the language setups the --languages option can choose.
+        """Return the keys of the language setups the '--languages' option can choose.
 
         Returns:
             The keys of all language setups except the general one, in their order.

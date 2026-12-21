@@ -68,13 +68,13 @@ class CliTestCase(unittest.TestCase):
 
 
 def read_settings(filepath: Path) -> tuple[dict[str, Any], dict[str, str]]:
-    """Read a settings.json created by init, with the section of each setting.
+    """Read a 'settings.json' created by init, with the section of each setting.
 
     A created file has a "// <name> Settings" comment above the first setting of each
     language and no other comments.
 
     Args:
-        filepath: The settings.json to read.
+        filepath: The 'settings.json' to read.
 
     Returns:
         The settings, and the name of the section each top-level setting is in.

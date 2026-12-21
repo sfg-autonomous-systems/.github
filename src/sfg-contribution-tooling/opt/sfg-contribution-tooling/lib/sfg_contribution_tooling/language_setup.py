@@ -11,7 +11,11 @@ from sfg_contribution_tooling.vscode.vscode_setup import VsCodeSetup
 
 @dataclass
 class LanguageSetup:
-    """The configuration files and IDE setups of one entry of the data file."""
+    """The parsed language setup.
+
+    The VS Code setup is only present if the raw language setup has an 'ides.vscode'
+    entry.
+    """
 
     key: str
     name: str
@@ -20,76 +24,74 @@ class LanguageSetup:
 
     @classmethod
     def from_raw(cls, key: str, raw_setup: Any) -> LanguageSetup:
-        """Create the setup from raw data, raising an Error if it is invalid.
+        """Create the parsed setup from the raw setup.
 
         Args:
-            key: Key of the setup in the data file.
-            raw_setup: The setup as parsed from the data file.
+            key: Key of the setup corresponding to the raw setup.
+            raw_setup: The raw setup.
 
         Returns:
-            The setup, with a VS Code setup only if the raw setup has 'ides.vscode'.
+            The parsed setup.
 
         Raises:
-            Error: If the setup is invalid. The error names the key but not the data
-                file; the caller adds it.
+            Error: If the setup is invalid.
         """
+        # Keys leading to the object being read. This is used to augment
+        # the key path of errors raised.
+        key_path: tuple[str, ...] = ()
+
         try:
-            name = cls._get_value(raw_setup, ("name",), str)
-            configuration_files = cls._get_value(
-                raw_setup, ("configurationFiles",), list
+            name = cls._get_value(raw_setup, "name", str)
+            configuration_files = ConfigurationFiles(
+                cls._get_value(raw_setup, "configurationFiles", list)
             )
-            raw_vscode_setup = None
-            vscode_setup = None
+            raw_ides = cls._get_value(raw_setup, "ides", dict, required=False)
 
-            if cls._get_value(raw_setup, ("ides",), dict, required=False) is not None:
-                raw_vscode_setup = cls._get_value(
-                    raw_setup, ("ides", "vscode"), dict, required=False
-                )
+            if raw_ides is None:
+                return cls(key, name, configuration_files, None)
 
-            if raw_vscode_setup is not None:
-                try:
-                    extensions = cls._get_value(raw_vscode_setup, ("extensions",), list)
-                    raw_settings = cls._get_value(raw_vscode_setup, ("settings",), dict)
-                except InvalidValueError as error:
-                    raise error.prefixed("ides", "vscode") from None
+            key_path = (*key_path, "ides")
+            raw_vscode_setup = cls._get_value(raw_ides, "vscode", dict, required=False)
 
-                try:
-                    vscode_setup = VsCodeSetup.from_raw(name, extensions, raw_settings)
-                except InvalidValueError as error:
-                    raise error.prefixed("ides", "vscode", "settings") from None
+            if raw_vscode_setup is None:
+                return cls(key, name, configuration_files, None)
+
+            key_path = (*key_path, "vscode")
+            extensions = cls._get_value(raw_vscode_setup, "extensions", list)
+            raw_settings = cls._get_value(raw_vscode_setup, "settings", dict)
+
+            key_path = (*key_path, "settings")
+            vscode_setup = VsCodeSetup.from_raw(name, extensions, raw_settings)
         except InvalidValueError as error:
-            location = (
-                f"{jsonc.format_key_path(error.key_path)}: " if error.key_path else ""
-            )
-            raise Error(f"{key}: invalid setup: {location}{error.reason}") from None
+            error_key_path = jsonc.format_key_path((*key_path, *error.key_path))
+            raise Error(
+                f"{key}: invalid setup: {f'{error_key_path}: ' if error_key_path else ''}{error.reason}"
+            ) from None
 
-        return cls(key, name, ConfigurationFiles(configuration_files), vscode_setup)
+        return cls(key, name, configuration_files, vscode_setup)
 
     @staticmethod
     def _get_value(
         raw_value: Any,
-        key_path: tuple[str, ...],
+        key: str,
         value_type: type,
         *,
         required: bool = True,
     ) -> Any:
-        """Return the value at the key path of a raw object.
-
-        The parents of the value must have been checked before.
+        """Return the value at the key of a raw object.
 
         Args:
-            raw_value: The object as parsed from the data file.
-            key_path: Keys leading to the value.
+            raw_value: The object as read from the language setups file.
+            key: Key leading to the value.
             value_type: Expected type of the value.
             required: Whether a missing value is an error.
 
         Returns:
-            The value, or None if it is missing and not required.
+            The read value, or None if it is missing and not required.
 
         Raises:
-            InvalidValueError: If the raw value is not an object, a required value is
-                missing, or the value has another type or is an array with items other
-                than strings. Its key path starts within the raw value.
+            InvalidValueError: If the raw value is invalid, or if the value is required
+                but missing.
         """
         if not isinstance(raw_value, dict):
             raise InvalidValueError(
@@ -98,14 +100,13 @@ class LanguageSetup:
 
         value: Any = raw_value
 
-        for path_key in key_path:
-            if path_key not in value:
-                if required:
-                    raise InvalidValueError(key_path, "missing")
+        if key not in value:
+            if required:
+                raise InvalidValueError((key,), "missing")
 
-                return None
+            return None
 
-            value = value[path_key]
+        value = value[key]
 
         if not isinstance(value, value_type):
             found = jsonc.describe_type(value)
@@ -117,5 +118,5 @@ class LanguageSetup:
             return value
 
         raise InvalidValueError(
-            key_path, f"expected {jsonc.describe_type(value_type())}, found {found}"
+            (key,), f"expected {jsonc.describe_type(value_type())}, found {found}"
         )

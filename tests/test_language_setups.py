@@ -1,4 +1,4 @@
-"""Language setups suite: Reading the merge markers of the data file."""
+"""Language setups suite: Reading the merge markers of the language setups file."""
 
 from __future__ import annotations
 
@@ -43,10 +43,12 @@ class LanguageSetupsTest(unittest.TestCase):
     def setUp(self) -> None:
         temporary_directory = tempfile.TemporaryDirectory()
         self.addCleanup(temporary_directory.cleanup)
-        self.data_file = Path(temporary_directory.name) / "language-setups.jsonc"
+        self.language_setups_file = (
+            Path(temporary_directory.name) / "language-setups.jsonc"
+        )
 
     def read(self, **settings_by_language: dict[str, Any]) -> Any:
-        """Write a data file with a setup per language and read it.
+        """Write a language setups file with a setup per language and read it.
 
         Args:
             **settings_by_language: The VS Code settings of each language.
@@ -58,8 +60,8 @@ class LanguageSetupsTest(unittest.TestCase):
             language: make_setup(settings)
             for language, settings in settings_by_language.items()
         }
-        self.data_file.write_text(json.dumps(raw_setups))
-        return language_setups.LanguageSetups.read(self.data_file)
+        self.language_setups_file.write_text(json.dumps(raw_setups))
+        return language_setups.LanguageSetups.read(self.language_setups_file)
 
     def assert_read_fails(self, message: str, **settings: dict[str, Any]) -> None:
         with self.assertRaises(errors.Error) as context:

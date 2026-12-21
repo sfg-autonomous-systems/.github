@@ -37,7 +37,7 @@ class InitTest(CliTestCase):
         self.assertEqual(ruff_config.read_text(), content)
 
     def test_init_creates_agents_md_only_with_option(self) -> None:
-        """AGENTS.md is created with --agents-md, and not by default."""
+        """'AGENTS.md' is created with '--agents-md', and not by default."""
         self.run_cli("init")
         self.assertFalse((self.directory / "AGENTS.md").exists())
 

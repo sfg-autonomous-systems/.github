@@ -61,15 +61,15 @@ class Command(abc.ABC):
         )
         self._add_arguments(parser)
 
-        # Puts the command into the parsed arguments, so that the main can call
+        # Puts the command into the parsed arguments, so that the main function can call
         # the run method without additional if statements for each command.
         parser.set_defaults(selected_command=self)
 
     @staticmethod
     def _add_languages_argument(
-        parser: argparse.ArgumentParser, language_keys: list[str], help_text: str
+        parser: argparse.ArgumentParser, language_keys: list[str], help_text_prefix: str
     ) -> None:
-        """Add the --languages option, which takes the languages as one value.
+        """Add the '--languages' option, which takes the languages as one value.
 
         The languages are separated by spaces. The parsed value is the list of chosen
         keys without duplicates, or None if the option is not given.
@@ -77,17 +77,18 @@ class Command(abc.ABC):
         Args:
             parser: Parser of the command.
             language_keys: Keys the option can choose.
-            help_text: Start of the help, which the separator, the default and the keys
-                follow.
+            help_text_prefix: Start of the help text.
         """
 
         def parse_languages(value: str) -> list[str]:
-            keys = list(dict.fromkeys(value.split()))
+            selected_language_keys = list(dict.fromkeys(value.split()))
 
-            if not keys:
+            if not selected_language_keys:
                 raise argparse.ArgumentTypeError("expected at least one language")
 
-            unknown = [key for key in keys if key not in language_keys]
+            unknown = [
+                key for key in selected_language_keys if key not in language_keys
+            ]
 
             if unknown:
                 raise argparse.ArgumentTypeError(
@@ -95,13 +96,13 @@ class Command(abc.ABC):
                     f"{', '.join(unknown)} (choose from {', '.join(language_keys)})"
                 )
 
-            return keys
+            return selected_language_keys
 
         parser.add_argument(
             "--languages",
             type=parse_languages,
             metavar='"LANGUAGE ..."',
-            help=f"{help_text}, separated by spaces (default: all): {', '.join(language_keys)}",
+            help=f"{help_text_prefix}, separated by spaces (default: all): {', '.join(language_keys)}",
         )
 
     @abc.abstractmethod

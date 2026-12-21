@@ -13,7 +13,7 @@ def fix(text: str, rules: list[str], options: list[str] | None = None) -> str:
     Args:
         text: The Markdown.
         rules: The only rules to run.
-        options: Options of the rules, e.g. "MD054.full=false".
+        options: Options of the rules, e.g. 'MD054.full=false'.
 
     Returns:
         The fixed Markdown.
@@ -32,7 +32,7 @@ def check(
     Args:
         text: The Markdown.
         rules: The only rules to run.
-        options: Options of the rules, e.g. "MD054.inline=false".
+        options: Options of the rules, e.g. 'MD054.inline=false'.
 
     Returns:
         The warnings, as rumdl writes them in JSON.

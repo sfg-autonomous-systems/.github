@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 
 class ConfigurationFiles:
-    """Names of configuration files in /opt/sfg-contribution-tooling/share/config/."""
+    """Names of configuration files in '/opt/sfg-contribution-tooling/share/config/'."""
 
     def __init__(self, names: Iterable[str]) -> None:
         self.names = list(dict.fromkeys(names))
