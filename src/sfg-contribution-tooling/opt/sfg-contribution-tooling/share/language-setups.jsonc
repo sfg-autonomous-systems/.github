@@ -1,8 +1,8 @@
 // Everything that sfg-contribution-tooling sets up for each language, keyed by the value of its
-// --languages option. "general" is always set up.
+// '--languages' option. "general" is always set up.
 //
-// name:                The name in the "// <name> Settings" comments of a created settings.json.
-// configurationFiles:  The files copied from /opt/sfg-contribution-tooling/share/config/.
+// name:                The name in the "// <name> Settings" comments of a created 'settings.json'.
+// configurationFiles:  The files copied from '/opt/sfg-contribution-tooling/share/config/'.
 // ides:                The setup of each IDE, which is optional.
 //   vscode.extensions: The VS Code extensions added to the recommendations.
 //   vscode.settings:   The VS Code settings, merged by the marker in front of each key:

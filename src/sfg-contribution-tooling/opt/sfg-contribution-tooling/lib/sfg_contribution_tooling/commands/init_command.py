@@ -31,14 +31,14 @@ class InitCommand(Command):
     )
     description = textwrap.dedent("""\
         Copies the configuration files of the chosen languages into the directory and
-        creates .vscode/settings.json and .vscode/extensions.json. Sets up all
-        languages unless --languages is given.
+        creates '.vscode/settings.json' and '.vscode/extensions.json'. Sets up all
+        languages unless '--languages' is given.
 
         Never changes existing files, only checks them. For a configuration file that
         differs, prints a warning naming the reference to compare it with. For VS Code
         files that differ, prints the update command to run and exits with status 1.
 
-        After creating .vscode/extensions.json, offers to install the extensions.
+        After creating '.vscode/extensions.json', offers to install the extensions.
     """)
 
     def __init__(self, language_setups: LanguageSetups) -> None:
@@ -50,17 +50,17 @@ class InitCommand(Command):
         if not directory.is_dir():
             raise Error(f"{os.path.relpath(directory)}: not a directory")
 
-        selected = self._language_setups.select(args.languages)
-        configuration_files = ConfigurationFiles.combine(selected)
+        selected_language_setups = self._language_setups.select(args.languages)
+        configuration_files = ConfigurationFiles.combine(selected_language_setups)
 
         if args.agents_md:
             configuration_files = ConfigurationFiles(
                 [*configuration_files.names, "AGENTS.md"]
             )
 
-        vscode = VsCodeSetup.combine(selected)
-        created_files: list[VsCodeFile] = []
-        differing_files: list[tuple[VsCodeFile, list[str]]] = []
+        vscode_setup = VsCodeSetup.combine(selected_language_setups)
+        created_vscode_files: list[VsCodeFile] = []
+        differing_vscode_files: list[tuple[VsCodeFile, list[str]]] = []
 
         # Loads and renders the VS Code files before writing any file, so a failure
         # leaves all unchanged.
@@ -68,33 +68,39 @@ class InitCommand(Command):
             filepath = directory / ".vscode" / name
 
             if not filepath.exists():
-                created_files.append(VsCodeFile.create(filepath, vscode))
+                created_vscode_files.append(VsCodeFile.create(filepath, vscode_setup))
                 continue
 
-            file = VsCodeFile.load(filepath)
-            differences = file.find_differences(vscode)
+            vscode_file = VsCodeFile.load(filepath)
+            differences = vscode_file.find_differences(vscode_setup)
 
             if differences:
-                differing_files.append((file, differences))
+                differing_vscode_files.append((vscode_file, differences))
 
         configuration_files.install(directory)
 
-        for file, differences in differing_files:
-            file.report(differences)
+        for vscode_file, differences in differing_vscode_files:
+            vscode_file.report(differences)
 
-        for file in created_files:
-            file.write()
+        for vscode_file in created_vscode_files:
+            vscode_file.write()
 
-        if any(file.kind is FileKind.Extensions for file in created_files):
-            ExtensionInstaller(vscode).offer()
+        if any(
+            vscode_file.kind is FileKind.Extensions
+            for vscode_file in created_vscode_files
+        ):
+            ExtensionInstaller(vscode_setup).offer()
 
-        if not differing_files:
+        if not differing_vscode_files:
             return 0
 
         command = [
             constants.PROGRAM_NAME,
             "update",
-            *[os.path.relpath(file.filepath) for file, _ in differing_files],
+            *[
+                os.path.relpath(vscode_file.filepath)
+                for vscode_file, _ in differing_vscode_files
+            ],
         ]
 
         if args.languages:

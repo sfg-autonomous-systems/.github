@@ -20,24 +20,16 @@ if TYPE_CHECKING:
 
 @dataclass
 class VsCodeSetup:
-    """The settings and extensions that VS Code files get.
+    """The settings and extensions that VS Code files get."""
 
-    'sections' holds the name and the settings of each language, for the
-    '// <name> Settings' comments of a created settings.json. 'settings' holds the
-    settings of all of them combined, without append markers. 'strategies' holds the
-    merge strategy of each setting by its key path, nested settings included.
-    """
-
-    @dataclass
-    class SettingOrigin:
-        """The merge strategy of a setting and the first language that has it."""
-
-        strategy: MergeStrategy
-        language: str
-
+    # The name and settings of each language. The name is used for the comment above
+    # the settings of the language.
     sections: list[tuple[str, dict[str, Any]]]
+    # The VS Code extensions of all languages.
     extensions: list[str]
+    # The settings of all languages merged by their strategies, without append markers.
     settings: dict[str, Any]
+    # The merge strategy of each setting by its key path, nested settings included.
     strategies: dict[tuple[str, ...], MergeStrategy]
 
     @classmethod
@@ -49,7 +41,7 @@ class VsCodeSetup:
         Args:
             name: Name of the language, for the comment above its settings.
             extensions: The VS Code extensions of the language.
-            raw_settings: The settings as written in the data file.
+            raw_settings: The settings as written in the language setups file.
 
         Returns:
             The setup of the language.
@@ -84,12 +76,18 @@ class VsCodeSetup:
             Error: If two languages give a setting different values, or different
                 merge strategies.
         """
+
+        @dataclass
+        class SettingOrigin:
+            strategy: MergeStrategy
+            language: str
+
         sections: list[tuple[str, dict[str, Any]]] = []
         extensions: dict[str, str] = {}
         settings: dict[str, Any] = {}
         # The merge strategy and first language of each setting by its key path,
         # nested settings included.
-        origins: dict[tuple[str, ...], VsCodeSetup.SettingOrigin] = {}
+        origins: dict[tuple[str, ...], SettingOrigin] = {}
 
         for language_setup in language_setups:
             if language_setup.vscode is None:
@@ -102,7 +100,7 @@ class VsCodeSetup:
 
             for key_path, strategy in language_setup.vscode.strategies.items():
                 origin = origins.setdefault(
-                    key_path, cls.SettingOrigin(strategy, language_setup.key)
+                    key_path, SettingOrigin(strategy, language_setup.key)
                 )
 
                 if origin.strategy != strategy:
@@ -147,7 +145,7 @@ class VsCodeSetup:
         self._merge(file_settings, self.settings, self.strategies, (), strict=False)
 
     def settings_to_string(self) -> str:
-        """Serialize a new settings.json with a comment above each language's settings.
+        """Serialize a new 'settings.json', with a comment above each language's part.
 
         Settings that languages give different values, which are appended settings
         such as 'files.exclude', go under the settings of the first language,
@@ -201,7 +199,8 @@ class VsCodeSetup:
         """Return the settings without append markers, noting each merge strategy.
 
         Args:
-            raw_settings: Settings as written in the data file, possibly nested.
+            raw_settings: Settings as written in the language setups file, possibly
+                nested.
             key_path: Key path of the settings within all settings.
             strategies: Merge strategy of each key path. Updated with the keys of the
                 settings and of their nested objects.
@@ -218,7 +217,6 @@ class VsCodeSetup:
 
         for raw_key, value in raw_settings.items():
             strategy, key = MergeStrategy.from_key(raw_key)
-            value_path = (*key_path, key)
 
             if key in settings:
                 raise InvalidValueError(
@@ -233,6 +231,7 @@ class VsCodeSetup:
                     f"array, found {jsonc.describe_type(value)}",
                 )
 
+            value_path = (*key_path, key)
             strategies[value_path] = strategy
 
             if not isinstance(value, dict):

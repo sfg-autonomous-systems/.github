@@ -6,17 +6,16 @@ from sfg_contribution_tooling import constants
 
 
 class MergeStrategy(enum.Enum):
-    """How a setting from the data file merges with an existing value."""
+    """How a setting from the language setups file merges with an existing value."""
 
     # Replaces the existing value.
     Replace = "replace"
-    # Adds to the existing value, which is an object or an array. Objects merge key by
-    # key. Arrays get the items they lack.
+    # Appends to the existing value.
     Append = "append"
 
     @classmethod
     def from_key(cls, raw_key: str) -> tuple[MergeStrategy, str]:
-        """Split a key of the data file into its merge strategy and the setting.
+        """Split a key of the language setups file into its merge strategy and setting.
 
         Args:
             raw_key: The key, possibly starting with the append marker.

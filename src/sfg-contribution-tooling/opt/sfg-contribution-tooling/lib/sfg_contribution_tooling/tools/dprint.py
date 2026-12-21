@@ -10,7 +10,7 @@ def format(text: str, filename: str) -> str:
     Args:
         text: The text.
         filename: Name of the file, which selects the plugin. Pass the bare name, as
-            a path could match the includes or excludes of dprint.jsonc and skip the
+            a path could match the includes or excludes of 'dprint.jsonc' and skip the
             file.
 
     Returns:

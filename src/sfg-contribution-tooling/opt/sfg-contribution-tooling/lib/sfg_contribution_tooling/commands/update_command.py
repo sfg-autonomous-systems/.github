@@ -23,20 +23,20 @@ class UpdateCommand(Command):
     help = "merge the settings and extensions into existing VS Code files"
     description = textwrap.dedent("""\
         Merges the settings and extensions of the chosen languages into existing
-        settings.json, extensions.json and devcontainer.json files. Merges those of
-        all languages unless --languages is given.
+        'settings.json', 'extensions.json' and 'devcontainer.json' files. Merges those
+        of all languages unless '--languages' is given.
 
-        Changed files lose their comments. Running with --check first lists the
+        Changed files lose their comments. Running with '--check' first lists the
         differences without writing anything.
 
-        After updating an extensions.json, offers to install the extensions.
+        After updating an 'extensions.json', offers to install the extensions.
     """)
 
     def __init__(self, language_setups: LanguageSetups) -> None:
         self._language_setups = language_setups
 
     def run(self, args: argparse.Namespace) -> int:
-        vscode = VsCodeSetup.combine(self._language_setups.select(args.languages))
+        vscode_setup = VsCodeSetup.combine(self._language_setups.select(args.languages))
         unique_filepaths: dict[Path, Path] = {}
 
         for file in args.files:
@@ -47,14 +47,14 @@ class UpdateCommand(Command):
         for filepath in filepaths:
             FileKind.from_path(filepath)
 
-        changed_files: list[VsCodeFile] = []
+        changed_vscode_files: list[VsCodeFile] = []
         has_differences = False
 
         # Loads and merges every file before writing any, so a failure leaves all
         # unchanged.
         for filepath in filepaths:
-            file = VsCodeFile.load(filepath)
-            differences = file.find_differences(vscode)
+            vscode_file = VsCodeFile.load(filepath)
+            differences = vscode_file.find_differences(vscode_setup)
 
             if not differences:
                 continue
@@ -62,22 +62,25 @@ class UpdateCommand(Command):
             has_differences = True
 
             if args.check:
-                file.report(differences)
+                vscode_file.report(differences)
                 continue
 
-            file.merge_from(vscode)
-            changed_files.append(file)
+            vscode_file.merge_from(vscode_setup)
+            changed_vscode_files.append(vscode_file)
 
         if args.check:
             return 1 if has_differences else 0
 
-        for file in changed_files:
-            file.write()
+        for vscode_file in changed_vscode_files:
+            vscode_file.write()
 
-        # The Dev Containers extension installs the extensions of a devcontainer.json
+        # The Dev Containers extension installs the extensions of a 'devcontainer.json'
         # itself.
-        if any(file.kind is FileKind.Extensions for file in changed_files):
-            ExtensionInstaller(vscode).offer()
+        if any(
+            vscode_file.kind is FileKind.Extensions
+            for vscode_file in changed_vscode_files
+        ):
+            ExtensionInstaller(vscode_setup).offer()
 
         return 0
 
@@ -86,7 +89,7 @@ class UpdateCommand(Command):
             "files",
             nargs="+",
             metavar="FILE",
-            help="settings.json, extensions.json, devcontainer.json or .devcontainer.json file",
+            help="'settings.json', 'extensions.json', 'devcontainer.json' or '.devcontainer.json' file",
         )
         self._add_languages_argument(
             parser,

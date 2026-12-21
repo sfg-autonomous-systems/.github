@@ -10,10 +10,10 @@ class UnexpectedTypeError(Error):
 
 
 class InvalidValueError(Error):
-    """A value of the data file is invalid.
+    """A value of the language setups file is invalid.
 
     'key_path' leads to the value from where the error was raised. Callers that
-    catch it add their own keys in front with 'prefixed' and raise it again.
+    catch it can add their own keys in front with 'prefixed' and raise it again.
     """
 
     def __init__(self, key_path: tuple[str, ...], reason: str) -> None:

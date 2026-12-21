@@ -17,10 +17,10 @@ if TYPE_CHECKING:
 
 
 class VsCodeFile:
-    """A settings.json, extensions.json or devcontainer.json file.
+    """A 'settings.json', 'extensions.json' or 'devcontainer.json' file.
 
     Keeps the whole document and only changes its settings and extensions sections, as a
-    devcontainer.json or a settings.json holds much more than those.
+    'devcontainer.json' or a 'settings.json' holds much more than those.
     """
 
     def __init__(
@@ -50,7 +50,7 @@ class VsCodeFile:
 
     @classmethod
     def create(cls, filepath: Path, vscode_setup: VsCodeSetup) -> VsCodeFile:
-        """Build a new settings.json or extensions.json in memory from the setup.
+        """Build a new 'settings.json' or 'extensions.json' in memory from the setup.
 
         Args:
             filepath: Where the file is to be written. Its name sets the kind of file.
@@ -60,8 +60,8 @@ class VsCodeFile:
             The file, formatted and ready to write.
 
         Raises:
-            Error: If the file is not named settings.json or extensions.json, or dprint
-                cannot be run or fails.
+            Error: If the file is not named 'settings.json' or 'extensions.json', or
+                dprint cannot be run or fails.
         """
         kind = FileKind.from_path(filepath)
 
@@ -83,9 +83,7 @@ class VsCodeFile:
     def find_differences(self, vscode_setup: VsCodeSetup) -> list[str]:
         """List the settings and extensions the file lacks or sets differently.
 
-        Differences read 'key: difference'. Appended settings are compared by what the
-        file lacks. Objects are compared key by key, arrays item by item. Replaced
-        settings are compared as a whole.
+        Differences read 'key: difference'.
 
         Args:
             vscode_setup: Setup to compare the file with.
