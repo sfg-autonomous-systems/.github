@@ -73,7 +73,7 @@
                 "settings": {
                     ">>customLocalFormatters.formatters": [
                         {
-                            "command": "/opt/sfg-contribution-tooling/bin/dprint fmt --stdin \"${file}\"",
+                            "command": "/opt/sfg-contribution-tooling/bin/dprint fmt --stdin '${file}'",
                             "languages": ["dockerfile", "dockercompose"]
                         }
                     ],
@@ -112,7 +112,7 @@
                 "settings": {
                     ">>customLocalFormatters.formatters": [
                         {
-                            "command": "/opt/sfg-contribution-tooling/bin/dprint fmt --stdin \"${file}\"",
+                            "command": "/opt/sfg-contribution-tooling/bin/dprint fmt --stdin '${file}'",
                             "languages": ["json", "jsonc"]
                         }
                     ],
@@ -217,7 +217,7 @@
                 "settings": {
                     ">>customLocalFormatters.formatters": [
                         {
-                            "command": "/opt/sfg-contribution-tooling/bin/dprint fmt --stdin \"${file}\"",
+                            "command": "/opt/sfg-contribution-tooling/bin/dprint fmt --stdin '${file}'",
                             "languages": ["toml"]
                         }
                     ],
@@ -249,7 +249,7 @@
                     },
                     ">>customLocalFormatters.formatters": [
                         {
-                            "command": "/opt/sfg-contribution-tooling/bin/dprint fmt --stdin \"${file}\"",
+                            "command": "/opt/sfg-contribution-tooling/bin/dprint fmt --stdin '${file}'",
                             "languages": ["xml"]
                         }
                     ],
@@ -273,7 +273,7 @@
                 "settings": {
                     ">>customLocalFormatters.formatters": [
                         {
-                            "command": "/opt/sfg-contribution-tooling/bin/dprint fmt --stdin \"${file}\"",
+                            "command": "/opt/sfg-contribution-tooling/bin/dprint fmt --stdin '${file}'",
                             "languages": ["yaml"]
                         }
                     ],
