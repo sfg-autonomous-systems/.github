@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 from sfg_contribution_tooling import constants
@@ -53,7 +54,19 @@ class Dprint(SearchingTool):
         )
 
     def fix(self, command: str, repository: Repository, options: Options) -> Result:
-        return self._run_command(["fmt"], repository, options)
+        # Formatting only prints how many files it changed.
+        process = self._run_on_paths(
+            ["check", "--incremental=false", "--list-different"], repository, options
+        )
+        contents = self._read_contents(
+            [
+                Path(path).relative_to(repository.root)
+                for path in process.plain_stdout.splitlines()
+            ],
+            repository,
+        )
+        result = self._run_command(["fmt"], repository, options)
+        return self._add_changed_files(result, contents, repository)
 
     def format_text(self, text: str, filename: str) -> str:
         """Format text with the shipped configuration file.
@@ -100,17 +113,7 @@ class Dprint(SearchingTool):
         if process.exit_status != 0:
             return Result(Status.Failed, process.output)
 
-        patterns = self._get_exclude_patterns(repository)
-        process = self._run(
-            [
-                *args,
-                *(["--excludes", *patterns] if patterns else []),
-                "--",
-                *self._get_paths(repository),
-            ],
-            repository.root,
-            options,
-        )
+        process = self._run_on_paths(args, repository, options)
 
         if process.exit_status == 0:
             if re.search(r"Formatted \d+ file", process.plain_stdout):
@@ -127,6 +130,21 @@ class Dprint(SearchingTool):
             )
 
         return Result(Status.Failed, process.output)
+
+    def _run_on_paths(
+        self, args: list[str], repository: Repository, options: Options
+    ) -> ToolProcess:
+        patterns = self._get_exclude_patterns(repository)
+        return self._run(
+            [
+                *args,
+                *(["--excludes", *patterns] if patterns else []),
+                "--",
+                *self._get_paths(repository),
+            ],
+            repository.root,
+            options,
+        )
 
     @staticmethod
     def _has_only_syntax_errors(process: ToolProcess) -> bool:

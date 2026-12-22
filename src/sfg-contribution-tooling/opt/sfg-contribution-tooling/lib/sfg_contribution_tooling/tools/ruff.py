@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 import re
+from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 from sfg_contribution_tooling.tools.python_tool import PythonTool
@@ -9,8 +11,6 @@ from sfg_contribution_tooling.tools.scope import Scope
 from sfg_contribution_tooling.tools.status import Status
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from sfg_contribution_tooling.repository import Repository
     from sfg_contribution_tooling.tools.options import Options
     from sfg_contribution_tooling.tools.tool_process import ToolProcess
@@ -66,10 +66,15 @@ class Ruff(PythonTool):
         return result
 
     def fix(self, command: str, repository: Repository, options: Options) -> Result:
+        if command == self._FORMAT:
+            contents = self._read_contents(
+                self._find_unformatted_files(repository, options), repository
+            )
+            result = self._run_command(["format"], repository, options)
+            return self._add_changed_files(result, contents, repository)
+
         return self._run_command(
-            ["format"]
-            if command == self._FORMAT
-            else [
+            [
                 "check",
                 "--fix",
                 "--no-fix-only",
@@ -80,6 +85,39 @@ class Ruff(PythonTool):
             options,
         )
 
+    def _find_unformatted_files(
+        self, repository: Repository, options: Options
+    ) -> list[Path]:
+        """Find the files to format, as the formatter only prints how many it changed.
+
+        Args:
+            repository: The repository.
+            options: The options.
+
+        Returns:
+            The files, relative to the repository root. Empty if ruff fails, which
+            formatting then reports.
+
+        Raises:
+            Error: If ruff cannot be run.
+        """
+        paths = self._get_paths(repository)
+
+        if not paths:
+            return []
+
+        process = self._run_on_paths(
+            ["format", "--check", "--no-cache", "--output-format", "json"],
+            paths,
+            repository,
+            options,
+        )
+        return [
+            Path(finding["filename"]).relative_to(repository.root)
+            for finding in json.loads(process.stdout or "[]")
+            if finding["code"] == "unformatted"
+        ]
+
     def _run_command(
         self, args: list[str], repository: Repository, options: Options
     ) -> Result:
@@ -88,24 +126,7 @@ class Ruff(PythonTool):
         if not paths:
             return Result(Status.NoFiles)
 
-        exclude_args = [
-            argument
-            for pattern in self._get_exclude_patterns(repository)
-            for argument in ("--extend-exclude", pattern)
-        ]
-        process = self._run(
-            [
-                *args,
-                "--force-exclude",
-                "--color",
-                "always" if options.has_colors else "never",
-                *exclude_args,
-                "--",
-                *paths,
-            ],
-            repository.root,
-            options,
-        )
+        process = self._run_on_paths(args, paths, repository, options)
 
         if process.exit_status == 0:
             if "No Python files found" in process.plain_stderr:
@@ -132,6 +153,32 @@ class Ruff(PythonTool):
             )
 
         return Result(Status.Failed, process.output)
+
+    def _run_on_paths(
+        self,
+        args: list[str],
+        paths: list[str],
+        repository: Repository,
+        options: Options,
+    ) -> ToolProcess:
+        exclude_args = [
+            argument
+            for pattern in self._get_exclude_patterns(repository)
+            for argument in ("--extend-exclude", pattern)
+        ]
+        return self._run(
+            [
+                *args,
+                "--force-exclude",
+                "--color",
+                "always" if options.has_colors else "never",
+                *exclude_args,
+                "--",
+                *paths,
+            ],
+            repository.root,
+            options,
+        )
 
     def _accepts(self, filepath: Path) -> bool:
         # Also formats the Python code blocks in Markdown and checks these configuration

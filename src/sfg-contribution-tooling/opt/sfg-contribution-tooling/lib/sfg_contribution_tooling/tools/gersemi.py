@@ -4,7 +4,6 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
-from sfg_contribution_tooling import files
 from sfg_contribution_tooling.errors import Error
 from sfg_contribution_tooling.tools.result import Result
 from sfg_contribution_tooling.tools.scope import Scope
@@ -48,10 +47,7 @@ class Gersemi(Tool):
 
     def fix(self, command: str, repository: Repository, options: Options) -> Result:
         filepaths = self._find_files(repository, options)
-        contents = {
-            filepath: files.read_bytes(repository.root / filepath)
-            for filepath in filepaths
-        }
+        contents = self._read_contents(filepaths, repository)
         result = Result.combine(
             self._create_result(process)
             for process in self._run_on_files(

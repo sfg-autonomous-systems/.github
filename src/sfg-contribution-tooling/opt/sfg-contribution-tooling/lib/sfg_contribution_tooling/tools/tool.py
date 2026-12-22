@@ -12,7 +12,7 @@ from sfg_contribution_tooling.tools.status import Status
 from sfg_contribution_tooling.tools.tool_process import ToolProcess
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterable, Iterator
     from pathlib import Path
 
     from sfg_contribution_tooling.repository import Repository
@@ -210,6 +210,27 @@ class Tool(abc.ABC):
         return Result(
             Status.Passed, process.output if process.plain_stderr.strip() else ""
         )
+
+    @staticmethod
+    def _read_contents(
+        filepaths: Iterable[Path], repository: Repository
+    ) -> dict[Path, bytes]:
+        """Read files before a tool changes them, to find out which it changed.
+
+        Args:
+            filepaths: The files, relative to the repository root.
+            repository: The repository.
+
+        Returns:
+            The files with their contents.
+
+        Raises:
+            Error: If a file cannot be read.
+        """
+        return {
+            filepath: files.read_bytes(repository.root / filepath)
+            for filepath in filepaths
+        }
 
     @staticmethod
     def _add_changed_files(

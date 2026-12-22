@@ -28,8 +28,31 @@ class FixTest(ToolsTestCase):
                 )
 
         # These tools do not name the files they change.
-        self.assertIn("== gersemi ==\nCMakeLists.txt\n", output)
-        self.assertIn("== clang-format ==\nmain.cpp\n", output)
+        for command in ("ruff format", "dprint", "gersemi", "clang-format"):
+            self.assertIn(f"== {command} ==\n{SAMPLES[command][0]}\n", output)
+
+    def test_only_changed_files_are_named(self) -> None:
+        """Neither formatted files nor those with syntax errors are named."""
+        config = self.directory / "ruff.toml"
+        config.write_text('extend-include = ["script"]\n' + config.read_text())
+
+        for path, content in (
+            ("a/changed.py", SAMPLES["ruff format"][1]),
+            ("formatted.py", SAMPLES["ruff format"][2]),
+            ("script", SAMPLES["ruff format"][1]),
+            ("syntax.py", "def f(:\n"),
+            ("a/changed.json", SAMPLES["dprint"][1]),
+            ("formatted.json", SAMPLES["dprint"][2]),
+            ("syntax.json", "{\n"),
+        ):
+            self.write_file(path, content)
+
+        statuses, output = self.run_tools("fix", "--scope", "format", expected_status=1)
+        self.assertEqual(statuses["ruff format"], "findings")
+        self.assertEqual(statuses["dprint"], "findings")
+        self.assertIn("== ruff format ==\na/changed.py\nscript\n2 files", output)
+        self.assertIn("== dprint ==\na/changed.json\nError formatting", output)
+        self.assertNotIn("\nformatted.", output)
 
     def test_second_fix_changes_nothing(self) -> None:
         """After fixing everything, every tool passes."""

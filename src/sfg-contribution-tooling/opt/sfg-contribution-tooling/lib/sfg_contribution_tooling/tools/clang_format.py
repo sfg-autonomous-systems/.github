@@ -68,10 +68,7 @@ class ClangFormat(Tool):
 
     def fix(self, command: str, repository: Repository, options: Options) -> Result:
         filepaths = self._find_files(repository)
-        contents = {
-            filepath: files.read_bytes(repository.root / filepath)
-            for filepath in filepaths
-        }
+        contents = self._read_contents(filepaths, repository)
         result = Result.combine(
             self._pass(process)
             if process.exit_status == 0
