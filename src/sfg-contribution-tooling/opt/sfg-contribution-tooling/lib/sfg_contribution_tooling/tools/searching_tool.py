@@ -59,8 +59,11 @@ class SearchingTool(Tool):
             ),
         ]
 
-    @staticmethod
-    def _get_exclude_patterns(repository: Repository) -> list[str]:
+    def _get_excluded_paths(self, repository: Repository) -> list[Path]:
+        """Get the absolute paths that the tool must leave out."""
+        return repository.excluded_paths
+
+    def _get_exclude_patterns(self, repository: Repository) -> list[str]:
         """Get the excluded paths as glob patterns.
 
         The patterns are absolute, as some tools match relative ones in every directory.
@@ -74,5 +77,6 @@ class SearchingTool(Tool):
             The patterns.
         """
         return [
-            re.sub(r"[^\w./-]", "?", str(path)) for path in repository.excluded_paths
+            re.sub(r"[^\w./-]", "?", str(path))
+            for path in self._get_excluded_paths(repository)
         ]

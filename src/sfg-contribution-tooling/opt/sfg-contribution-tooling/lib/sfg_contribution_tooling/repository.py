@@ -5,10 +5,13 @@ import re
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from sfg_contribution_tooling import files
 from sfg_contribution_tooling.errors import Error
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 
 @dataclass
@@ -29,6 +32,9 @@ class Repository:
     files: list[Path] = field(default_factory=list)
     # The absolute paths that tools searching directories themselves have to leave out.
     excluded_paths: list[Path] = field(default_factory=list)
+    # The absolute paths of the symlinks in the passed directories, which some of those
+    # tools follow.
+    symlinks: list[Path] = field(default_factory=list)
 
     # Set by git when it runs a hook, where they would redirect every git command to the
     # repository of the hook.
@@ -148,12 +154,7 @@ class Repository:
                 ]
             )
         ]
-        # A file with merge conflicts is listed several times.
-        self.files = [
-            path
-            for path in dict.fromkeys(map(Path, found_paths))
-            if self.contains(path)
-        ]
+        self._add_files(map(Path, found_paths))
 
     def _find_files_without_git(self) -> None:
         found_paths = list(self.explicit_files)
@@ -171,9 +172,15 @@ class Repository:
                 if not self.is_recursive:
                     break
 
-        self.files = [
-            path for path in dict.fromkeys(found_paths) if self.contains(path)
-        ]
+        self._add_files(found_paths)
+
+    def _add_files(self, found_paths: Iterable[Path]) -> None:
+        # Git lists a file with merge conflicts several times.
+        for path in dict.fromkeys(found_paths):
+            if self.contains(path):
+                self.files.append(path)
+            elif (self.root / path).is_symlink():
+                self.symlinks.append(self.root / path)
 
     def _exclude_subdirectories(self) -> None:
         """Exclude everything below the passed directories that is not passed itself."""

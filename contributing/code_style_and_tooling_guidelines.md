@@ -119,21 +119,13 @@ The results are the same as when running the tools directly, with the configurat
 
 #### Exclude Files
 
-To exclude files, such as vendored or generated code, use the mechanism of each tool. `check` and `fix` also apply it to files passed to them:
-
-| Tool                  | Exclusion                                                                                           |
-| --------------------- | --------------------------------------------------------------------------------------------------- |
-| `clang-format`        | [`.clang-format-ignore`](https://clang.llvm.org/docs/ClangFormat.html#clang-format-ignore)          |
-| `dprint`              | [`excludes`](https://dprint.dev/config/#excludes) in `dprint.jsonc`                                 |
-| `gersemi`             | [`.ignore`](https://github.com/BlankSpruce/gersemi#usage)                                           |
-| `ruff`                | [`extend-exclude`](https://docs.astral.sh/ruff/settings/#extend-exclude) in `ruff.toml`             |
-| `rumdl`               | [`exclude`](https://rumdl.dev/global-settings/#exclude) in `.rumdl.toml`                            |
-| `shellcheck`, `shfmt` | [`ignore = true`](https://github.com/mvdan/sh/blob/master/cmd/shfmt/shfmt.1.scd) in `.editorconfig` |
-| `ty`                  | [`src.exclude`](https://docs.astral.sh/ty/reference/configuration/#exclude_1) in `ty.toml`          |
+To exclude files, such as vendored or generated code, use the mechanism of each tool, as described in its documentation: [`clang-format`](https://clang.llvm.org/docs/ClangFormat.html#clang-format-ignore), [`dprint`](https://dprint.dev/config/#excludes), [`gersemi`](https://github.com/BlankSpruce/gersemi#usage), [`ruff`](https://docs.astral.sh/ruff/settings/#extend-exclude), [`rumdl`](https://rumdl.dev/global-settings/#exclude), [`shfmt`](https://github.com/mvdan/sh/blob/master/cmd/shfmt/shfmt.1.scd), [`ty`](https://docs.astral.sh/ty/reference/configuration/#exclude_1).
 
 `check` and `fix` differ from the tools in the following:
 
 - Submodules and other repositories inside the repository are skipped unless a path inside one is passed.
-- `shellcheck` has no exclusions of its own, so it follows `.editorconfig` like `shfmt`.
+- Symlinks found in directories are skipped.
+- Exclusions also apply to passed files.
+- `shellcheck` has no exclusions of its own, so it follows those of `shfmt`.
 - `clang-format`, `shellcheck` and `shfmt` skip files that git ignores.
-- `gersemi` also applies `.ignore` and `.gitignore` to passed files.
+- `gersemi` does not warn about commands it does not know.

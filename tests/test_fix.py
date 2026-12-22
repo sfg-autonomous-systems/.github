@@ -75,6 +75,20 @@ class FixTest(ToolsTestCase):
         self.assertTrue(link.is_symlink())
         self.assertEqual(link.read_text(), SAMPLES["clang-format"][2])
 
+    def test_symlinks_into_submodules_are_not_followed(self) -> None:
+        """A linked file in a submodule is unchanged, as it belongs to the submodule."""
+        self.write_file("source/a.py", SAMPLES["ruff format"][1])
+        self.run_git("init", "--quiet", directory="source")
+        self.run_git("add", ".", directory="source")
+        self.run_git("commit", "--quiet", "--message", "Test", directory="source")
+        self.run_git("submodule", "add", "./source", "mod")
+        self.write_file(".gitignore", "source\n")
+        (self.directory / "a.py").symlink_to("mod/a.py")
+        self.run_cli("fix")
+        self.assertEqual(
+            (self.directory / "mod" / "a.py").read_text(), SAMPLES["ruff format"][1]
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

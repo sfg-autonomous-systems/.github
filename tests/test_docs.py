@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import itertools
 import re
 import unittest
 from pathlib import Path
@@ -91,21 +90,12 @@ class DocsTest(CliTestCase):
                     self.assertTrue(Path(path).is_file(), path)
 
     def test_docs_aligns_tables(self) -> None:
-        """All rows of each printed table have the same width."""
+        """All rows of a printed table have the same width."""
         output = self.run_cli("docs", "code-style-and-tooling-guidelines").stdout
-        tables = [
-            list(lines)
-            for is_table, lines in itertools.groupby(
-                output.splitlines(), key=lambda line: line.startswith("|")
-            )
-            if is_table
-        ]
+        rows = [line for line in output.splitlines() if line.startswith("|")]
 
-        self.assertTrue(tables)
-
-        for rows in tables:
-            with self.subTest(table=rows[0]):
-                self.assertEqual({len(row) for row in rows}, {len(rows[0])})
+        self.assertTrue(rows)
+        self.assertEqual({len(row) for row in rows}, {len(rows[0])})
 
     def test_help_mentions_docs(self) -> None:
         """The top-level help lists the docs command with what it does."""

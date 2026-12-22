@@ -9,7 +9,8 @@ from sfg_contribution_tooling.commands.command import Command
 from sfg_contribution_tooling.errors import Error
 from sfg_contribution_tooling.repository import Repository
 from sfg_contribution_tooling.tool_runner import ToolRunner
-from sfg_contribution_tooling.tools.tool import Options, Scope
+from sfg_contribution_tooling.tools.options import Options
+from sfg_contribution_tooling.tools.scope import Scope
 
 if TYPE_CHECKING:
     import argparse

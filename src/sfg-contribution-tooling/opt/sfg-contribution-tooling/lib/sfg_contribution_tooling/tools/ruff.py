@@ -4,14 +4,16 @@ import re
 from typing import TYPE_CHECKING, ClassVar
 
 from sfg_contribution_tooling.tools.python_tool import PythonTool
-from sfg_contribution_tooling.tools.result import Result, Status
-from sfg_contribution_tooling.tools.tool import Scope
+from sfg_contribution_tooling.tools.result import Result
+from sfg_contribution_tooling.tools.scope import Scope
+from sfg_contribution_tooling.tools.status import Status
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from sfg_contribution_tooling.repository import Repository
-    from sfg_contribution_tooling.tools.tool import Options, ToolProcess
+    from sfg_contribution_tooling.tools.options import Options
+    from sfg_contribution_tooling.tools.tool_process import ToolProcess
 
 
 class Ruff(PythonTool):

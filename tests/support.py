@@ -24,28 +24,29 @@ class CliTestCase(unittest.TestCase):
         self.directory = Path(temporary_directory.name)
 
     def run_cli(
-        self, *args: str, expected_status: int = 0
+        self, *args: str, directory: str = ".", expected_status: int | None = 0
     ) -> subprocess.CompletedProcess[str]:
-        """Run the command line interface in the temporary directory.
+        """Run the command line interface.
 
         Args:
             *args: Arguments of the command line interface.
-            expected_status: Exit status the run must have.
+            directory: Directory to run it in, relative to the temporary directory.
+            expected_status: Exit status the run must have, or None to accept any.
 
         Returns:
             The finished process, with its output.
         """
         result = subprocess.run(
             [PROGRAM_NAME, *args],
-            cwd=self.directory,
+            cwd=self.directory / directory,
             stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             check=False,
         )
-        self.assertEqual(
+        self.assertIn(
             result.returncode,
-            expected_status,
+            (result.returncode if expected_status is None else expected_status,),
             f"Exit status of '{PROGRAM_NAME} {' '.join(args)}'\n"
             f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}",
         )

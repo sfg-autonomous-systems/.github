@@ -10,16 +10,18 @@ from sfg_contribution_tooling.tools.actionlint import Actionlint
 from sfg_contribution_tooling.tools.clang_format import ClangFormat
 from sfg_contribution_tooling.tools.dprint import Dprint
 from sfg_contribution_tooling.tools.gersemi import Gersemi
-from sfg_contribution_tooling.tools.result import Result, Status
+from sfg_contribution_tooling.tools.result import Result
 from sfg_contribution_tooling.tools.ruff import Ruff
 from sfg_contribution_tooling.tools.rumdl import Rumdl
 from sfg_contribution_tooling.tools.shellcheck import Shellcheck
 from sfg_contribution_tooling.tools.shfmt import Shfmt
+from sfg_contribution_tooling.tools.status import Status
 from sfg_contribution_tooling.tools.ty import Ty
 
 if TYPE_CHECKING:
     from sfg_contribution_tooling.repository import Repository
-    from sfg_contribution_tooling.tools.tool import Options, Tool
+    from sfg_contribution_tooling.tools.options import Options
+    from sfg_contribution_tooling.tools.tool import Tool
 
 
 class ToolRunner:

@@ -1,69 +1,23 @@
 from __future__ import annotations
 
 import abc
-import enum
 import os
-import re
 import subprocess
-from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
 from sfg_contribution_tooling import constants, files
 from sfg_contribution_tooling.errors import Error
-from sfg_contribution_tooling.tools.result import Result, Status
+from sfg_contribution_tooling.tools.result import Result
+from sfg_contribution_tooling.tools.status import Status
+from sfg_contribution_tooling.tools.tool_process import ToolProcess
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
 
     from sfg_contribution_tooling.repository import Repository
-
-
-class Scope(enum.Enum):
-    """What a tool checks, as chosen by the '--scope' option."""
-
-    Lint = "lint"
-    Format = "format"
-
-
-@dataclass(frozen=True)
-class Options:
-    """The options of 'check' and 'fix' that change how the tools are called."""
-
-    scopes: frozenset[Scope]
-    # Whether 'check' shows the changes 'fix' would make.
-    shows_diff: bool
-    has_colors: bool
-
-
-@dataclass
-class ToolProcess:
-    """A finished process of a tool."""
-
-    exit_status: int
-    stdout: str
-    stderr: str
-
-    # The escape sequences of colors and of the links some tools print with them.
-    _ESCAPE_SEQUENCE: ClassVar[re.Pattern[str]] = re.compile(
-        r"\x1b\[[0-9;]*[A-Za-z]|\x1b\]8;[^\x1b\x07]*(?:\x1b\\|\x07)"
-    )
-
-    @property
-    def output(self) -> str:
-        return "".join(
-            text if text.endswith("\n") else f"{text}\n"
-            for text in (self.stdout.strip("\n"), self.stderr.strip("\n"))
-            if text.strip()
-        )
-
-    @property
-    def plain_stdout(self) -> str:
-        return self._ESCAPE_SEQUENCE.sub("", self.stdout)
-
-    @property
-    def plain_stderr(self) -> str:
-        return self._ESCAPE_SEQUENCE.sub("", self.stderr)
+    from sfg_contribution_tooling.tools.options import Options
+    from sfg_contribution_tooling.tools.scope import Scope
 
 
 class Tool(abc.ABC):
@@ -167,14 +121,17 @@ class Tool(abc.ABC):
                 env=environment,
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
-                encoding="utf-8",
-                errors="replace",
                 check=False,
             )
         except OSError as error:
             raise Error(f"{self.binary}: {files.describe_error(error)}") from None
 
-        return ToolProcess(result.returncode, result.stdout, result.stderr)
+        # Not decoded by 'subprocess', which would also convert the line endings.
+        return ToolProcess(
+            result.returncode,
+            result.stdout.decode(errors="replace"),
+            result.stderr.decode(errors="replace"),
+        )
 
     def _run_on_files(
         self,

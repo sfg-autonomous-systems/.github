@@ -4,13 +4,15 @@ import re
 from typing import TYPE_CHECKING, ClassVar
 
 from sfg_contribution_tooling import constants
-from sfg_contribution_tooling.tools.result import Result, Status
+from sfg_contribution_tooling.tools.result import Result
+from sfg_contribution_tooling.tools.scope import Scope
 from sfg_contribution_tooling.tools.searching_tool import SearchingTool
-from sfg_contribution_tooling.tools.tool import Scope
+from sfg_contribution_tooling.tools.status import Status
 
 if TYPE_CHECKING:
     from sfg_contribution_tooling.repository import Repository
-    from sfg_contribution_tooling.tools.tool import Options, ToolProcess
+    from sfg_contribution_tooling.tools.options import Options
+    from sfg_contribution_tooling.tools.tool_process import ToolProcess
 
 
 class Dprint(SearchingTool):

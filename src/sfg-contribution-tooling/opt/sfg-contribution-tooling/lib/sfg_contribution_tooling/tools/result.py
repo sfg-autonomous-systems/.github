@@ -1,22 +1,12 @@
 from __future__ import annotations
 
-import enum
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from sfg_contribution_tooling.tools.status import Status
+
 if TYPE_CHECKING:
     from collections.abc import Iterable
-
-
-class Status(enum.Enum):
-    """The status of a tool in the summary, from the least to the most important."""
-
-    Skipped = "skipped"
-    NoFiles = "no files"
-    Passed = "passed"
-    Fixed = "fixed"
-    Findings = "findings"
-    Failed = "failed"
 
 
 @dataclass

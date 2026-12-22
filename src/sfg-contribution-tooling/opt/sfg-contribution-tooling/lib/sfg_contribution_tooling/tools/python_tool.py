@@ -21,6 +21,11 @@ class PythonTool(SearchingTool):
             for filepath in repository.explicit_files
         )
 
+    def _get_excluded_paths(self, repository: Repository) -> list[Path]:
+        # Unlike the other tools, those for Python follow symlinks to files, which can
+        # be broken or lead into a submodule.
+        return [*super()._get_excluded_paths(repository), *repository.symlinks]
+
     def _is_supported(self, filepath: Path) -> bool:
         if super()._is_supported(filepath):
             return True

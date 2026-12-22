@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess
 import unittest
 from unittest import mock
 
@@ -177,13 +178,38 @@ class CheckTest(ToolsTestCase):
         ):
             self.assertIn(line, output)
 
+    def test_diff_keeps_windows_line_endings(self) -> None:
+        """Only the badly formatted line of a file with such line endings is shown."""
+        (self.directory / "main.cpp").write_bytes(b"int a;\r\nint  b;\r\nint c;\r\n")
+        result = subprocess.run(
+            [PROGRAM_NAME, "check", "--diff", "--scope", "format", "main.cpp"],
+            cwd=self.directory,
+            capture_output=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn(b" int a;\r\n-int  b;\r\n+int b;\r\n int c;\r\n", result.stdout)
+
     def test_warnings_are_shown_although_the_tool_passes(self) -> None:
-        """The warning about an unknown command is printed under its heading."""
-        self.write_file("CMakeLists.txt", "unknown_command()\n")
+        """The warning about an unknown option is printed under its heading."""
+        self.write_file("README.md", "# Title\n")
+
+        with (self.directory / ".rumdl.toml").open("a") as file:
+            file.write("\n[MD013]\nunknown = 1\n")
+
         statuses, output = self.run_tools("check")
 
-        self.assertEqual(statuses["gersemi"], "passed")
-        self.assertIn("== gersemi ==\nWarning: unknown command", output)
+        self.assertEqual(statuses["rumdl"], "passed")
+        self.assertRegex(output, r"(?s)== rumdl ==\n.*Unknown option for rule MD013")
+
+    def test_commands_of_packages_are_not_reported(self) -> None:
+        """Gersemi does not warn about commands it does not know, such as of ament."""
+        self.write_file("CMakeLists.txt", "ament_package( )\n")
+        output = self.run_cli("check", expected_status=1).stdout
+        self.assertNotIn("Warning", output)
+
+        self.assertNotIn("Warning", self.run_cli("fix").stdout)
+        self.assertEqual(self.run_tools("check")[1], "")
 
     def test_missing_path_is_a_failure(self) -> None:
         """A path that does not exist has status 2, as status 1 stands for findings."""
@@ -254,6 +280,23 @@ class PathsTest(ToolsTestCase):
         self.assertEqual(statuses["ruff format"], "findings")
         self.assertEqual(statuses["shfmt"], "no files")
         self.assertIn("== ruff format in mod ==", output)
+
+    def test_symlinks_into_submodules_are_not_followed(self) -> None:
+        """A link into a submodule is skipped, even if it is not checked out."""
+        self.add_submodule()
+
+        for path, _, _ in SAMPLES.values():
+            (self.directory / f"link_{path.replace('/', '_')}").symlink_to(
+                f"mod/{path}"
+            )
+
+        for is_checked_out in (True, False):
+            with self.subTest(is_checked_out=is_checked_out):
+                if not is_checked_out:
+                    self.run_git("submodule", "deinit", "--force", "mod")
+                    self.assertFalse((self.directory / "link_types.py").exists())
+
+                self.assert_checked(expected=[])
 
     def test_exclusions_of_rumdl_are_kept_with_submodules(self) -> None:
         """Excluding the submodule does not replace the configured exclusions."""

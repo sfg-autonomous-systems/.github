@@ -4,13 +4,14 @@ import json
 import re
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from sfg_contribution_tooling.tools.result import Result, Status
+from sfg_contribution_tooling.tools.result import Result
+from sfg_contribution_tooling.tools.scope import Scope
 from sfg_contribution_tooling.tools.searching_tool import SearchingTool
-from sfg_contribution_tooling.tools.tool import Scope
+from sfg_contribution_tooling.tools.status import Status
 
 if TYPE_CHECKING:
     from sfg_contribution_tooling.repository import Repository
-    from sfg_contribution_tooling.tools.tool import Options
+    from sfg_contribution_tooling.tools.options import Options
 
 
 class Rumdl(SearchingTool):

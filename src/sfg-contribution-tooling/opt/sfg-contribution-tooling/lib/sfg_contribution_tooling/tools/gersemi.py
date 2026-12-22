@@ -6,12 +6,15 @@ from typing import TYPE_CHECKING, ClassVar
 
 from sfg_contribution_tooling import files
 from sfg_contribution_tooling.errors import Error
-from sfg_contribution_tooling.tools.result import Result, Status
-from sfg_contribution_tooling.tools.tool import Scope, Tool
+from sfg_contribution_tooling.tools.result import Result
+from sfg_contribution_tooling.tools.scope import Scope
+from sfg_contribution_tooling.tools.status import Status
+from sfg_contribution_tooling.tools.tool import Tool
 
 if TYPE_CHECKING:
     from sfg_contribution_tooling.repository import Repository
-    from sfg_contribution_tooling.tools.tool import Options, ToolProcess
+    from sfg_contribution_tooling.tools.options import Options
+    from sfg_contribution_tooling.tools.tool_process import ToolProcess
 
 
 class Gersemi(Tool):
@@ -19,6 +22,10 @@ class Gersemi(Tool):
 
     name = "gersemi"
     commands: ClassVar[dict[str, frozenset[Scope]]] = {name: frozenset({Scope.Format})}
+
+    # Without definitions, it warns about every command of a package, such as those of
+    # ament, even if nothing is left to format.
+    _WARNING_ARGS: ClassVar[list[str]] = ["--no-warn-about-unknown-commands"]
 
     def has_files(self, repository: Repository) -> bool:
         return any(map(self._is_supported, repository.files))
@@ -30,6 +37,7 @@ class Gersemi(Tool):
                 [
                     "--check",
                     "--no-cache",
+                    *self._WARNING_ARGS,
                     *(["--diff"] if options.shows_diff else []),
                 ],
                 self._find_files(repository, options),
@@ -47,7 +55,7 @@ class Gersemi(Tool):
         result = Result.combine(
             self._create_result(process)
             for process in self._run_on_files(
-                ["--in-place"], filepaths, repository, options
+                ["--in-place", *self._WARNING_ARGS], filepaths, repository, options
             )
         )
         return self._add_changed_files(result, contents, repository)
