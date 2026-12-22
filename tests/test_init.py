@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import unittest
 
-from tests.support import CONFIG_DIRECTORY, CliTestCase, read_settings
+from tests.support import CONFIG_DIRECTORY, CliTestCase
 
 
 class InitTest(CliTestCase):
@@ -47,27 +48,25 @@ class InitTest(CliTestCase):
             (CONFIG_DIRECTORY / "AGENTS.md").read_bytes(),
         )
 
-    def test_init_merges_excluded_files_of_several_languages_into_general_settings(
-        self,
-    ) -> None:
-        """The files.exclude entries of Python and Markdown merge under General."""
+    def test_init_merges_excluded_files_of_several_languages(self) -> None:
+        """The files.exclude entries of Python and Markdown are merged."""
         self.run_cli("init", "--languages", "python markdown")
-        settings, sections = read_settings(self.directory / ".vscode" / "settings.json")
+        settings = json.loads(
+            (self.directory / ".vscode" / "settings.json").read_text()
+        )
 
-        self.assertEqual(sections["files.exclude"], "General")
         self.assertEqual(
             settings["files.exclude"],
             {"**/.ruff_cache": True, "**/.rumdl_cache": True},
         )
 
-    def test_init_appends_formatters_of_several_languages_into_general_settings(
-        self,
-    ) -> None:
-        """The formatter entries of JSON and XML append under General."""
+    def test_init_appends_formatters_of_several_languages(self) -> None:
+        """The formatter entries of JSON and XML are combined."""
         self.run_cli("init", "--languages", "json xml")
-        settings, sections = read_settings(self.directory / ".vscode" / "settings.json")
+        settings = json.loads(
+            (self.directory / ".vscode" / "settings.json").read_text()
+        )
 
-        self.assertEqual(sections["customLocalFormatters.formatters"], "General")
         self.assertEqual(
             [
                 entry["languages"]

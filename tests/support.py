@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Any
 
 PROGRAM_NAME = "sfg-contribution-tooling"
 INSTALL_PREFIX = Path("/opt/sfg-contribution-tooling")
@@ -65,39 +63,3 @@ class CliTestCase(unittest.TestCase):
             for filepath in sorted(self.directory.rglob("*"))
             if filepath.is_file()
         }
-
-
-def read_settings(filepath: Path) -> tuple[dict[str, Any], dict[str, str]]:
-    """Read a 'settings.json' created by init, with the section of each setting.
-
-    A created file has a "// <name> Settings" comment above the first setting of each
-    language and no other comments.
-
-    Args:
-        filepath: The 'settings.json' to read.
-
-    Returns:
-        The settings, and the name of the section each top-level setting is in.
-
-    Raises:
-        ValueError: If a setting is written more than once.
-    """
-    lines = filepath.read_text().splitlines()
-    sections: dict[str, str] = {}
-    section = ""
-
-    for line in lines:
-        if line.startswith("    // ") and line.endswith(" Settings"):
-            section = line.removeprefix("    // ").removesuffix(" Settings")
-        elif line.startswith('    "'):
-            key, _ = json.JSONDecoder().raw_decode(line.strip())
-
-            if key in sections:
-                raise ValueError(f"{filepath}: '{key}' is written more than once")
-
-            sections[key] = section
-
-    settings = json.loads(
-        "\n".join(line for line in lines if not line.lstrip().startswith("//"))
-    )
-    return settings, sections

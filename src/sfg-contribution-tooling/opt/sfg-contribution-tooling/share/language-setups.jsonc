@@ -1,7 +1,6 @@
 // Everything that sfg-contribution-tooling sets up for each language, keyed by the value of its
 // '--languages' option. "general" is always set up.
 //
-// name:                The name in the "// <name> Settings" comments of a created 'settings.json'.
 // configurationFiles:  The files copied from '/opt/sfg-contribution-tooling/share/config/'.
 // ides:                The setup of each IDE, which is optional.
 //   vscode.extensions: The VS Code extensions added to the recommendations.
@@ -14,7 +13,6 @@
 //                      Every instance of a key, nested ones included, must use the same marker.
 {
     "general": {
-        "name": "General",
         "configurationFiles": [],
         "ides": {
             "vscode": {
@@ -26,7 +24,6 @@
         }
     },
     "c-cpp": {
-        "name": "C and C++",
         "configurationFiles": [
             ".clang-format"
         ],
@@ -45,7 +42,6 @@
         }
     },
     "cmake": {
-        "name": "CMake",
         "configurationFiles": [],
         "ides": {
             "vscode": {
@@ -69,7 +65,6 @@
         }
     },
     "dockerfile": {
-        "name": "Dockerfile",
         "configurationFiles": [
             "dprint.jsonc"
         ],
@@ -93,7 +88,6 @@
         }
     },
     "json": {
-        "name": "JSON",
         "configurationFiles": [
             "dprint.jsonc"
         ],
@@ -117,7 +111,6 @@
         }
     },
     "toml": {
-        "name": "TOML",
         "configurationFiles": [
             "dprint.jsonc"
         ],
@@ -141,7 +134,6 @@
         }
     },
     "xml": {
-        "name": "XML",
         "configurationFiles": [
             "dprint.jsonc"
         ],
@@ -173,7 +165,6 @@
         }
     },
     "yaml": {
-        "name": "YAML",
         "configurationFiles": [
             "dprint.jsonc"
         ],
@@ -197,7 +188,6 @@
         }
     },
     "github-actions": {
-        "name": "GitHub Actions",
         "configurationFiles": [],
         "ides": {
             "vscode": {
@@ -212,7 +202,6 @@
         }
     },
     "markdown": {
-        "name": "Markdown",
         "configurationFiles": [
             ".rumdl.toml"
         ],
@@ -234,7 +223,6 @@
         }
     },
     "python": {
-        "name": "Python",
         "configurationFiles": [
             "ruff.toml",
             "ty.toml"
@@ -269,7 +257,6 @@
         }
     },
     "shell": {
-        "name": "Shell",
         "configurationFiles": [
             ".editorconfig",
             ".shellcheckrc"

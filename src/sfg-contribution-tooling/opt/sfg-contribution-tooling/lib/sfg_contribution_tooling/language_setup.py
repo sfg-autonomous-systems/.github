@@ -18,7 +18,6 @@ class LanguageSetup:
     """
 
     key: str
-    name: str
     configuration_files: ConfigurationFiles
     vscode: VsCodeSetup | None
 
@@ -41,34 +40,33 @@ class LanguageSetup:
         key_path: tuple[str, ...] = ()
 
         try:
-            name = cls._get_value(raw_setup, "name", str)
             configuration_files = ConfigurationFiles(
                 cls._get_value(raw_setup, "configurationFiles", list)
             )
             raw_ides = cls._get_value(raw_setup, "ides", dict, required=False)
 
             if raw_ides is None:
-                return cls(key, name, configuration_files, None)
+                return cls(key, configuration_files, None)
 
             key_path = (*key_path, "ides")
             raw_vscode_setup = cls._get_value(raw_ides, "vscode", dict, required=False)
 
             if raw_vscode_setup is None:
-                return cls(key, name, configuration_files, None)
+                return cls(key, configuration_files, None)
 
             key_path = (*key_path, "vscode")
             extensions = cls._get_value(raw_vscode_setup, "extensions", list)
             raw_settings = cls._get_value(raw_vscode_setup, "settings", dict)
 
             key_path = (*key_path, "settings")
-            vscode_setup = VsCodeSetup.from_raw(name, extensions, raw_settings)
+            vscode_setup = VsCodeSetup.from_raw(extensions, raw_settings)
         except InvalidValueError as error:
             error_key_path = jsonc.format_key_path((*key_path, *error.key_path))
             raise Error(
                 f"{key}: invalid setup: {f'{error_key_path}: ' if error_key_path else ''}{error.reason}"
             ) from None
 
-        return cls(key, name, configuration_files, vscode_setup)
+        return cls(key, configuration_files, vscode_setup)
 
     @staticmethod
     def _get_value(
