@@ -13,7 +13,7 @@ on:
       - .github/workflows/build_and_submit_packages.yaml
       - contributing/**/*.md
       - contributing/config/**
-      - scripts/build_contribution_tooling_package
+      - scripts/build_contribution_tooling_package.py
       - src/sfg-contribution-tooling/**
       - src/sfg-contribution-tooling-tools.toml
       - tests/**
@@ -79,7 +79,7 @@ jobs:
           python-version: "3.13"
 
       - name: Build Package
-        run: scripts/build_contribution_tooling_package --output-directory "dist"
+        run: scripts/build_contribution_tooling_package.py --output-directory "dist"
 
       - name: Upload Package
         uses: actions/upload-artifact@v7

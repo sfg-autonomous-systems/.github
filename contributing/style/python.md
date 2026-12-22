@@ -1,6 +1,6 @@
 # Python
 
-Semantic coding standards for Python. Formatting and linting are handled by `ruff`, type checking by `ty`. See [Code Style & Tooling Guidelines](../code_style_and_tooling_guidelines.md) for the shared setup.
+Semantic coding standards for Python. See [Code Style & Tooling Guidelines](../code_style_and_tooling_guidelines.md) for the shared setup.
 
 ## Typing
 

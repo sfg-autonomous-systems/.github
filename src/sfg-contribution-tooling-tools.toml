@@ -1,58 +1,67 @@
-# Tools packaged in sfg-contribution-tooling, keyed by their package on PyPI. After changing a
-# version, bump the version in src/sfg-contribution-tooling/DEBIAN/control.
-#
-# version: The pinned version of the package.
-# binary: The binary the wheel ships, as a glob within the wheel.
-# source_build: Whether the package may be built from its source distribution. Defaults to
-#               false, so the package must come as a wheel.
-#
-# The wheels are pinned by version only, as PyPI does not allow replacing an uploaded file.
+# Tools packaged in sfg-contribution-tooling. The fields are described in
+# 'scripts/build_contribution_tooling_package.py'.
 
-# actionlint-py has no wheels. Its source distribution downloads the upstream binary and verifies
-# its checksum, so building it is cheap.
-[actionlint-py]
+#########################################################################################################
+# Tools from PyPI, keyed by the name of their package.                                                  #
+#########################################################################################################
+
+# Only published as a source distribution. Building it compiles nothing, but downloads the upstream
+# binary and verifies its checksum.
+[pypi-packages.actionlint-py]
 version = "1.7.12.25"
 binary = "actionlint_py-*.data/scripts/actionlint"
 source_build = true
 
-[clang-format]
+[pypi-packages.clang-format]
 version = "23.1.0"
 binary = "clang_format/data/bin/clang-format"
 
-[dprint-py]
+[pypi-packages.dprint-py]
 version = "0.64.3.0"
 binary = "dprint_py-*.data/scripts/dprint"
 
-[ruff]
+[pypi-packages.ruff]
 version = "0.17.2"
 binary = "ruff-*.data/scripts/ruff"
 
-[rumdl]
+[pypi-packages.rumdl]
 version = "0.4.2"
 binary = "rumdl-*.data/scripts/rumdl"
 
-# shellcheck-py has no wheel for arm64. Its source distribution downloads the upstream binary and
-# verifies its checksum, so building it is cheap.
-[shellcheck-py]
+# Has no wheel for arm64, so it is built from its source distribution there, like actionlint-py.
+[pypi-packages.shellcheck-py]
 version = "0.11.0.1"
 binary = "shellcheck_py-*.data/scripts/shellcheck"
 source_build = true
 
-[shfmt-py]
+[pypi-packages.shfmt-py]
 version = "4.2.0"
 binary = "shfmt_py-*.data/scripts/shfmt"
 
-[ty]
+[pypi-packages.ty]
 version = "0.0.94"
 binary = "ty-*.data/scripts/ty"
 
-# dprint plugins, keyed by the name of their file in /opt/sfg-contribution-tooling/share/dprint.
-# The plugins are WebAssembly, so the same files are installed on every architecture.
-#
-# version: The pinned version of the plugin.
-# url: The download URL, with {version} replaced by the version.
-# sha256: The checksum of the downloaded file. Unlike PyPI, the plugin URLs do not
-#         guarantee that their content never changes.
+#########################################################################################################
+# Standalone binaries from GitHub releases, keyed by the name of their installed file.                  #
+#########################################################################################################
+
+# Not taken from PyPI, as the wheels depend on the Python version and on PyYAML.
+[github-release-binaries.gersemi]
+version = "0.30.0"
+url = "https://github.com/BlankSpruce/gersemi/releases/download/{version}/{asset}"
+
+[github-release-binaries.gersemi.assets.amd64]
+name = "gersemi-linux"
+sha256 = "d3c3495fe79eb606b6746b162d44fee1df17e28f4ab0bcc6f098da13568e63fd"
+
+[github-release-binaries.gersemi.assets.arm64]
+name = "gersemi-linux-arm"
+sha256 = "ea4e8c08422a88f660394feb7ce93f26b70310ca25d61272620786e1004526ef"
+
+#########################################################################################################
+# dprint plugins, keyed by the name of their installed file without its extension.                      #
+#########################################################################################################
 
 [dprint-plugins.dockerfile]
 version = "0.7.0"
