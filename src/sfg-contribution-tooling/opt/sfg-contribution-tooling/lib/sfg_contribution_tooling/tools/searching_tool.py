@@ -64,8 +64,8 @@ class SearchingTool(Tool):
         """Get the excluded paths as glob patterns.
 
         The patterns are absolute, as some tools match relative ones in every directory.
-        The tools do not agree on which characters are special or how to escape them, but
-        all of them match any character with a question mark.
+        The tools do not agree on which characters are special or how to escape them,
+        but all of them match any character with a question mark.
 
         Args:
             repository: The repository.
