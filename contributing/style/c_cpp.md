@@ -14,8 +14,8 @@ Semantic coding standards for C/C++. See [Code Style & Tooling Guidelines](../co
 ```cpp
 #pragma once
 
-#include <string>
 #include <rclcpp/rclcpp.hpp>
+#include <string>
 
 #include "sfg_agent/agent_discoverer.hpp"
 ```
@@ -34,13 +34,13 @@ Semantic coding standards for C/C++. See [Code Style & Tooling Guidelines](../co
 ```cpp
 constexpr int max_buffer_size = 1024;
 
-enum class OperationMode 
+enum class OperationMode
 {
     IdleMode,
     ActiveMode
 };
 
-class AgentController 
+class AgentController
 {
 public:
     void start_process();
