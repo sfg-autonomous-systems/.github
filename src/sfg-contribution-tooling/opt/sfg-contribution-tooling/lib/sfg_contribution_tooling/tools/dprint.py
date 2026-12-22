@@ -59,16 +59,17 @@ class Dprint(SearchingTool):
         process = self._run_on_paths(
             ["check", "--incremental=false", "--list-different"], repository, options
         )
-        # Prints one absolute path per line, but a path can contain newlines itself.
+        # Prints one absolute path per line in a varying order. A path can contain
+        # newlines itself.
         root = re.escape(os.path.join(repository.root, ""))
         contents = self._read_contents(
-            [
+            sorted(
                 Path(path).relative_to(repository.root)
                 for path in re.split(
                     rf"\n(?={root})", process.plain_stdout.removesuffix("\n")
                 )
                 if path
-            ],
+            ),
             repository,
         )
         result = self._run_command(["fmt"], repository, options)
