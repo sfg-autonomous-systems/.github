@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import subprocess
 import tempfile
 import unittest
@@ -49,6 +50,41 @@ class CliTestCase(unittest.TestCase):
             f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}",
         )
         return result
+
+    def run_git(self, *args: str, directory: str = ".") -> None:
+        """Run git in a directory, independent of the configuration of the user.
+
+        Args:
+            *args: Arguments of git.
+            directory: Directory, relative to the temporary directory.
+        """
+        subprocess.run(
+            [
+                "git",
+                "-c",
+                "protocol.file.allow=always",
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.com",
+                *args,
+            ],
+            cwd=self.directory / directory,
+            env={**os.environ, "GIT_CONFIG_GLOBAL": os.devnull},
+            capture_output=True,
+            check=True,
+        )
+
+    def write_file(self, path: str, content: str) -> None:
+        """Write a file, creating its directory.
+
+        Args:
+            path: Path of the file, relative to the temporary directory.
+            content: Content of the file.
+        """
+        filepath = self.directory / path
+        filepath.parent.mkdir(parents=True, exist_ok=True)
+        filepath.write_text(content)
 
     def hash_files(self) -> dict[str, str]:
         """Hash every file in the temporary directory.

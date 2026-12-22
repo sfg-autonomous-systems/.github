@@ -1,0 +1,374 @@
+"""Check suite: Running the tools without changing any file."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import unittest
+from unittest import mock
+
+from tests.support import PROGRAM_NAME
+from tests.tool_samples import SAMPLES, ToolsTestCase
+
+FIX_HINT = f"Run '{PROGRAM_NAME} fix' to apply the available fixes."
+
+
+class CheckTest(ToolsTestCase):
+    def test_clean_repository_prints_only_the_summary(self) -> None:
+        """Without findings, every command passes and only the summary is printed."""
+        self.write_samples(has_findings=False)
+        result = self.run_cli("check")
+
+        self.assertEqual(
+            result.stdout,
+            "== Summary ==\n"
+            + "".join(f"{command:<16}passed\n" for command in SAMPLES),
+        )
+        self.assertEqual(result.stderr, "")
+
+    def test_each_tool_reports_findings_without_changing_files(self) -> None:
+        """Every command has findings, and no file is changed or created."""
+        self.write_samples(has_findings=True)
+        # Turns on fixes in the configuration file, which must not have an effect.
+        ruff_config = self.directory / "ruff.toml"
+        ruff_config.write_text(
+            "fix = true\nfix-only = true\nunsafe-fixes = true\n"
+            + ruff_config.read_text()
+        )
+        files = self.hash_files()
+
+        for args in ([], ["--diff"], ["--scope", "lint"], ["--scope", "format"]):
+            with self.subTest(args=args):
+                self.run_cli("check", *args, expected_status=1)
+                self.assertEqual(self.hash_files(), files)
+
+        statuses, output = self.run_tools("check", expected_status=1)
+        self.assertEqual(statuses, dict.fromkeys(SAMPLES, "findings"))
+
+        for command, (path, _, _) in SAMPLES.items():
+            self.assertIn(f"== {command} ==", output)
+            self.assertIn(path, output)
+
+    def test_syntax_errors_are_findings(self) -> None:
+        """A file that cannot be parsed is a finding, not a failure of the tool."""
+        for path, content, commands in (
+            ("a.py", "def f(:\n", ["ruff check", "ruff format", "ty"]),
+            ("a.json", '{"a":\n', ["dprint"]),
+            ("a.cmake", "if(\n", ["gersemi"]),
+            ("a.sh", "#!/bin/bash\nif true; then\n", ["shellcheck", "shfmt"]),
+        ):
+            with self.subTest(path=path):
+                self.write_file(path, content)
+
+                for args in ([], ["--diff"]):
+                    statuses, _ = self.run_tools(
+                        "check", *args, path, expected_status=1
+                    )
+
+                    for command in commands:
+                        self.assertEqual(statuses[command], "findings")
+
+    def test_invalid_configuration_file_fails_only_its_tool(self) -> None:
+        """An invalid configuration file has status 2, and the other tools still run."""
+        for name, content, commands in (
+            ("ruff.toml", "invalid", ["ruff check", "ruff format"]),
+            ("ty.toml", "invalid", ["ty"]),
+            (".rumdl.toml", "invalid", ["rumdl"]),
+            ("dprint.jsonc", '{ "json": { "invalid": 1 } }\n', ["dprint"]),
+            (".gersemirc", "indent: invalid\n", ["gersemi"]),
+            (".clang-format", "Invalid: 1\n", ["clang-format"]),
+            (".shellcheckrc", "invalid\n", ["shellcheck"]),
+        ):
+            with self.subTest(name=name):
+                self.write_samples(has_findings=False)
+                filepath = self.directory / name
+                original = filepath.read_text() if filepath.exists() else None
+
+                if name == "dprint.jsonc" and original is not None:
+                    content = original.replace('"indentWidth"', '"invalid"', 1)
+
+                filepath.write_text(content)
+                statuses, _ = self.run_tools(
+                    "check",
+                    # The configuration files are also checked by dprint.
+                    *([] if commands == ["dprint"] else ["--skip", "dprint"]),
+                    expected_status=2,
+                )
+                self.assertEqual(
+                    [
+                        command
+                        for command, status in statuses.items()
+                        if status == "failed"
+                    ],
+                    commands,
+                )
+
+                if original is None:
+                    filepath.unlink()
+                else:
+                    filepath.write_text(original)
+
+    def test_missing_configuration_file_fails_if_its_language_is_used(self) -> None:
+        """A missing file is an error, unless there are no files of its language."""
+        self.write_samples(has_findings=False)
+        (self.directory / ".clang-format").unlink()
+        statuses, output = self.run_tools("check", expected_status=2)
+
+        self.assertEqual(statuses.pop("clang-format"), "failed")
+        self.assertEqual(set(statuses.values()), {"passed"})
+        self.assertIn(".clang-format: missing", output)
+
+        self.run_tools("check", "--skip", "clang-format")
+        (self.directory / "main.cpp").unlink()
+        statuses, _ = self.run_tools("check")
+        self.assertEqual(statuses["clang-format"], "no files")
+
+    def test_differing_configuration_file_is_only_a_warning(self) -> None:
+        """A differing file is named, unless its tool does not run."""
+        with (self.directory / "ruff.toml").open("a") as file:
+            file.write("# Changed.\n")
+
+        self.assertIn("ruff.toml: differs from", self.run_cli("check").stderr)
+        self.assertEqual(self.run_cli("check", "--skip", "ruff").stderr, "")
+        self.assertEqual(
+            self.run_cli("check", "--scope", "lint", "--skip", "ruff").stderr, ""
+        )
+
+    def test_scope_and_skip_select_the_tools(self) -> None:
+        """The tools of the other scope and the skipped ones do not run."""
+        statuses, _ = self.run_tools(
+            "check", "--scope", "lint", "--skip", "ty actionlint"
+        )
+        self.assertEqual(
+            [command for command, status in statuses.items() if status != "skipped"],
+            ["ruff check", "rumdl", "shellcheck"],
+        )
+        self.assertIn(
+            "unknown tool nope",
+            self.run_cli("check", "--skip", "nope", expected_status=2).stderr,
+        )
+
+    def test_rumdl_findings_belong_to_scopes(self) -> None:
+        """Only findings that can be fixed belong to the format scope."""
+        self.write_file("README.md", "# Title\n\n<b>Text</b>\n")
+        result = self.run_cli("check", expected_status=1)
+        self.assertNotIn(FIX_HINT, result.stdout)
+        self.run_cli("check", "--scope", "lint", expected_status=1)
+        self.run_cli("check", "--scope", "format")
+
+        self.write_file("README.md", SAMPLES["rumdl"][1])
+        result = self.run_cli("check", "--scope", "format", expected_status=1)
+        self.assertIn(FIX_HINT, result.stdout)
+
+    def test_diff_shows_changes_and_other_findings(self) -> None:
+        """The diff contains every change, and other findings are still shown."""
+        self.write_samples(has_findings=True)
+        self.write_file("syntax.py", "def f(:\n")
+        _, output = self.run_tools("check", "--diff", expected_status=1)
+
+        for line in (
+            "-import os",
+            "+x = [1, 2]",
+            "+project(x)",
+            "+int x;",
+            "+if true; then echo; fi",
+            "invalid-syntax",
+            "SC2086",
+        ):
+            self.assertIn(line, output)
+
+    def test_warnings_are_shown_although_the_tool_passes(self) -> None:
+        """The warning about an unknown command is printed under its heading."""
+        self.write_file("CMakeLists.txt", "unknown_command()\n")
+        statuses, output = self.run_tools("check")
+
+        self.assertEqual(statuses["gersemi"], "passed")
+        self.assertIn("== gersemi ==\nWarning: unknown command", output)
+
+    def test_missing_path_is_a_failure(self) -> None:
+        """A path that does not exist has status 2, as status 1 stands for findings."""
+        result = self.run_cli("check", "missing", expected_status=2)
+        self.assertIn("missing: no such file or directory", result.stderr)
+
+
+class PathsTest(ToolsTestCase):
+    def assert_checked(self, *args: str, expected: list[str]) -> None:
+        """Assert that every tool checks exactly the samples in some directories.
+
+        Args:
+            *args: Arguments of the check command.
+            expected: The directories, relative to the temporary directory.
+        """
+        result = self.run_cli("check", *args, expected_status=1 if expected else 0)
+        output = result.stdout.replace(f"{self.directory.resolve()}/", "")
+
+        for command, (path, _, _) in SAMPLES.items():
+            # Only checked in the repository root.
+            if command == "actionlint":
+                continue
+
+            section = output.partition(f"== {command} ==\n")[2].partition("\n== ")[0]
+
+            for directory in ("", "a/", "a/b/", "a/mod/", "mod/", "ignored/"):
+                with self.subTest(args=args, command=command, directory=directory):
+                    self.assertEqual(
+                        any(
+                            # The path follows a space or starts a line.
+                            f"{start}{directory}{path}" in f"\n{section}"
+                            for start in ("\n", " ")
+                        ),
+                        directory in expected,
+                    )
+
+    def write_samples_to(self, *directories: str) -> None:
+        for command, (path, content, _) in SAMPLES.items():
+            if command != "actionlint":
+                for directory in directories:
+                    self.write_file(f"{directory}{path}", content)
+
+    def add_submodule(self) -> None:
+        self.write_samples_to("source/")
+        self.run_git("init", "--quiet", directory="source")
+        self.run_git("add", ".", directory="source")
+        self.run_git("commit", "--quiet", "--message", "Test", directory="source")
+        self.run_git("submodule", "add", "./source", "mod")
+        self.write_file(".gitignore", "source\nignored\n")
+
+    def test_submodules_and_ignored_files_are_left_out(self) -> None:
+        """Only the submodule is skipped, not a directory with the same name."""
+        self.add_submodule()
+        self.write_samples_to("", "a/mod/", "ignored/")
+        self.assert_checked(expected=["", "a/mod/"])
+
+    def test_path_in_submodule_uses_the_submodule(self) -> None:
+        """A path in a submodule is checked with the configuration of the submodule."""
+        self.add_submodule()
+        statuses, output = self.run_tools("check", "mod", expected_status=2)
+        self.assertEqual(statuses["ruff check"], "failed")
+        self.assertIn("mod/ruff.toml: missing", output)
+
+        self.run_cli("init", "mod")
+        statuses, output = self.run_tools(
+            "check", ".", "mod/format.py", expected_status=1
+        )
+        self.assertEqual(statuses["ruff format"], "findings")
+        self.assertEqual(statuses["shfmt"], "no files")
+        self.assertIn("== ruff format in mod ==", output)
+
+    def test_exclusions_of_rumdl_are_kept_with_submodules(self) -> None:
+        """Excluding the submodule does not replace the configured exclusions."""
+        self.add_submodule()
+        self.write_samples_to("a/")
+        config = self.directory / ".rumdl.toml"
+        config.write_text(
+            config.read_text().replace("[global]", '[global]\nexclude = ["{a,x}/**"]')
+        )
+        statuses, _ = self.run_tools("check", expected_status=1)
+        self.assertEqual(statuses["rumdl"], "no files")
+
+    def test_directories_are_searched_recursively_unless_disabled(self) -> None:
+        """Without recursion, only passed paths in subdirectories are checked."""
+        self.write_samples_to("", "a/", "a/b/")
+        self.assert_checked(expected=["", "a/", "a/b/"])
+        self.assert_checked("a", expected=["a/", "a/b/"])
+        self.assert_checked("--no-recursive", expected=[""])
+        self.assert_checked("--no-recursive", "a", expected=["a/"])
+        self.assert_checked("--no-recursive", ".", "a/b", expected=["", "a/b/"])
+
+    def test_special_characters_in_paths(self) -> None:
+        """Characters with a meaning in patterns can be in excluded and passed paths."""
+        name = "!a [b]{c},d+e"
+        self.write_samples_to(f"{name}/")
+        self.assert_checked("--no-recursive", expected=[])
+
+        statuses, _ = self.run_tools("check", name, expected_status=1)
+        self.assertEqual(statuses.pop("actionlint"), "no files")
+        self.assertEqual(set(statuses.values()), {"findings"})
+
+    def test_passed_files_are_checked_only_by_the_tools_of_their_language(self) -> None:
+        """Every sample can be passed at once, as by a pre-commit hook."""
+        self.write_samples_to("", "a/")
+        self.assert_checked(
+            *(
+                path
+                for command, (path, _, _) in SAMPLES.items()
+                if command != "actionlint"
+            ),
+            expected=[""],
+        )
+
+    def test_passed_python_script_without_suffix_is_checked(self) -> None:
+        """A script is recognized by its shebang, but only if it is passed."""
+        self.write_file("script", "#!/usr/bin/env python3\nx = [1,2]\n")
+        self.run_cli("check")
+        statuses, _ = self.run_tools("check", "script", expected_status=1)
+        self.assertEqual(statuses["ruff format"], "findings")
+
+    def test_code_blocks_in_markdown_are_checked_if_passed(self) -> None:
+        """Ruff formats Python in Markdown, whether or not the file is passed."""
+        self.write_file("README.md", "# Title\n\n```python\nx = [1,2]\n```\n")
+
+        for args in ([], ["README.md"]):
+            statuses, _ = self.run_tools("check", *args, expected_status=1)
+            self.assertEqual(statuses["ruff format"], "findings")
+            self.assertEqual(statuses["ty"], "no files")
+
+    def test_exclusions_apply_to_passed_files(self) -> None:
+        """The exclusions of each tool also apply to files passed by a hook."""
+        self.write_samples_to("a/")
+
+        for name, old, new in (
+            ("ruff.toml", "[lint]", 'extend-exclude = ["a"]\n[lint]'),
+            ("ty.toml", "[rules]", '[src]\nexclude = ["a"]\n[rules]'),
+            (".rumdl.toml", "[global]", '[global]\nexclude = ["a"]'),
+            ("dprint.jsonc", "{", '{ "excludes": ["a"],'),
+        ):
+            config = self.directory / name
+            config.write_text(config.read_text().replace(old, new, 1))
+
+        self.write_file(".clang-format-ignore", "a/*\n")
+        self.write_file(".ignore", "a\n")
+
+        with (self.directory / ".editorconfig").open("a") as file:
+            file.write("\n[a/**]\nignore = true\n")
+
+        paths = [
+            f"a/{path}"
+            for command, (path, _, _) in SAMPLES.items()
+            if command != "actionlint"
+        ]
+
+        for args in ([], ["--diff"]):
+            self.assert_checked("--skip", "dprint", *args, expected=[])
+            self.assert_checked(*args, *paths, expected=[])
+
+    def test_directory_without_git_is_checked(self) -> None:
+        """Git is not required, and the current directory counts as the root."""
+        shutil.rmtree(self.directory / ".git")
+        self.write_samples_to("", "a/", "a/b/")
+        self.assert_checked(expected=["", "a/", "a/b/"])
+        self.assert_checked("a", expected=["a/", "a/b/"])
+        self.assert_checked("--no-recursive", "a", expected=["a/"])
+
+    def test_variables_of_a_git_hook_are_ignored(self) -> None:
+        """The variables git sets for a hook do not redirect the search for files."""
+        self.add_submodule()
+        self.run_cli("init", "mod")
+
+        with mock.patch.dict(
+            os.environ,
+            {"GIT_DIR": str(self.directory / ".git"), "GIT_INDEX_FILE": ".git/index"},
+        ):
+            statuses, _ = self.run_tools("check", "mod", expected_status=1)
+
+        self.assertEqual(statuses["shfmt"], "findings")
+
+    def test_broken_repository_is_a_failure(self) -> None:
+        """A failure of git is not mistaken for a directory without git."""
+        self.write_file("a/.git", "gitdir: missing\n")
+        result = self.run_cli("check", "a", expected_status=2)
+        self.assertIn("git failed", result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

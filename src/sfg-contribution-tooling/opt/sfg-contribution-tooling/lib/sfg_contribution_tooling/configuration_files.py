@@ -48,19 +48,40 @@ class ConfigurationFiles:
         Raises:
             Error: If a file cannot be read or written.
         """
-        missing: dict[Path, bytes] = {}
-
-        for name in self.names:
-            source = constants.CONFIG_DIRECTORY / name
-            target = directory / name
-            content = files.read_bytes(source)
-
-            if not target.exists():
-                missing[target] = content
-            elif files.read_bytes(target) != content:
-                print(
-                    f"{os.path.relpath(target)}: differs from {source}", file=sys.stderr
-                )
+        missing = {
+            directory / name: files.read_bytes(constants.CONFIG_DIRECTORY / name)
+            for name in self.find_missing(directory)
+        }
+        self.warn_about_differing(directory)
 
         for target, content in missing.items():
             files.write(target, content, "Created")
+
+    def find_missing(self, directory: Path) -> list[str]:
+        """Find the files that do not exist in the directory.
+
+        Args:
+            directory: Repository root to look for the files in.
+
+        Returns:
+            The names of the missing files.
+        """
+        return [name for name in self.names if not (directory / name).exists()]
+
+    def warn_about_differing(self, directory: Path) -> None:
+        """Print a warning for each file that differs from the shipped one.
+
+        Args:
+            directory: Repository root with the files, of which some may be missing.
+
+        Raises:
+            Error: If a file cannot be read.
+        """
+        for name in self.names:
+            source = constants.CONFIG_DIRECTORY / name
+            target = directory / name
+
+            if target.exists() and files.read_bytes(target) != files.read_bytes(source):
+                print(
+                    f"{os.path.relpath(target)}: differs from {source}", file=sys.stderr
+                )

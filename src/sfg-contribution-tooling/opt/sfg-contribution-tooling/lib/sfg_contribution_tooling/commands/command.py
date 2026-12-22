@@ -71,38 +71,61 @@ class Command(abc.ABC):
     ) -> None:
         """Add the '--languages' option, which takes the languages as one value.
 
-        The languages are separated by spaces. The parsed value is the list of chosen
-        keys without duplicates, or None if the option is not given.
-
         Args:
             parser: Parser of the command.
             language_keys: Keys the option can choose.
             help_text_prefix: Start of the help text.
         """
+        Command._add_names_argument(
+            parser,
+            "--languages",
+            "language",
+            language_keys,
+            f"{help_text_prefix}, separated by spaces (default: all)",
+        )
 
-        def parse_languages(value: str) -> list[str]:
-            selected_language_keys = list(dict.fromkeys(value.split()))
+    @staticmethod
+    def _add_names_argument(
+        parser: argparse.ArgumentParser,
+        option: str,
+        noun: str,
+        names: list[str],
+        help_text_prefix: str,
+    ) -> None:
+        """Add an option that takes several names as one value, separated by spaces.
 
-            if not selected_language_keys:
-                raise argparse.ArgumentTypeError("expected at least one language")
+        The parsed value is the list of chosen names without duplicates, or None if the
+        option is not given.
 
-            unknown = [
-                key for key in selected_language_keys if key not in language_keys
-            ]
+        Args:
+            parser: Parser of the command.
+            option: The option, such as "--languages".
+            noun: What a name stands for, in the singular.
+            names: Names the option can choose.
+            help_text_prefix: Start of the help text, which the names are appended to.
+        """
+
+        def parse_names(value: str) -> list[str]:
+            selected_names = list(dict.fromkeys(value.split()))
+
+            if not selected_names:
+                raise argparse.ArgumentTypeError(f"expected at least one {noun}")
+
+            unknown = [name for name in selected_names if name not in names]
 
             if unknown:
                 raise argparse.ArgumentTypeError(
-                    f"unknown {'language' if len(unknown) == 1 else 'languages'} "
-                    f"{', '.join(unknown)} (choose from {', '.join(language_keys)})"
+                    f"unknown {noun if len(unknown) == 1 else f'{noun}s'} "
+                    f"{', '.join(unknown)} (choose from {', '.join(names)})"
                 )
 
-            return selected_language_keys
+            return selected_names
 
         parser.add_argument(
-            "--languages",
-            type=parse_languages,
-            metavar='"LANGUAGE ..."',
-            help=f"{help_text_prefix}, separated by spaces (default: all): {', '.join(language_keys)}",
+            option,
+            type=parse_names,
+            metavar=f'"{noun.upper()} ..."',
+            help=f"{help_text_prefix}: {', '.join(names)}",
         )
 
     @abc.abstractmethod

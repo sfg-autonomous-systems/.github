@@ -1,4 +1,4 @@
-"""Set up a repository for the SFG Autonomous Systems contribution guidelines."""
+"""Set up and check a repository for the SFG contribution guidelines."""
 
 from __future__ import annotations
 
@@ -7,8 +7,10 @@ import io
 import sys
 
 from sfg_contribution_tooling import constants
+from sfg_contribution_tooling.commands.check_command import CheckCommand
 from sfg_contribution_tooling.commands.command import Command
 from sfg_contribution_tooling.commands.docs_command import DocsCommand
+from sfg_contribution_tooling.commands.fix_command import FixCommand
 from sfg_contribution_tooling.commands.init_command import InitCommand
 from sfg_contribution_tooling.commands.update_command import UpdateCommand
 from sfg_contribution_tooling.docs import Docs
@@ -32,15 +34,18 @@ def create_parser(commands: list[Command]) -> argparse.ArgumentParser:
 
 
 def main() -> int:
-    # Keeps the order of stdout and stderr in logs, where stdout is not a terminal.
+    # Keeps the order of stdout and stderr in logs, where stdout is not a terminal. The
+    # output of the tools can have characters that the encoding of stdout lacks.
     if isinstance(sys.stdout, io.TextIOWrapper):
-        sys.stdout.reconfigure(line_buffering=True)
+        sys.stdout.reconfigure(line_buffering=True, errors="backslashreplace")
 
     try:
         language_setups = LanguageSetups.read(constants.LANGUAGE_SETUPS_FILE)
         commands: list[Command] = [
             InitCommand(language_setups),
             UpdateCommand(language_setups),
+            CheckCommand(),
+            FixCommand(),
             DocsCommand(Docs(constants.DOCS_DIRECTORY)),
         ]
         args = create_parser(commands).parse_args()

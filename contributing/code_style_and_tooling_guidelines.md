@@ -103,3 +103,37 @@ The settings and extensions of each language are in [`language-setups.jsonc`](..
 
 > [!warning]
 > Configure each tool in exactly one place. Do not additionally add `[tool.ruff]`, `[tool.rumdl]`, or `[tool.ty]` sections to a `pyproject.toml`: `ruff.toml`, `.rumdl.toml`, and `ty.toml` take precedence and such sections are ignored.
+
+### Check & Fix a Repository
+
+The editor only applies the tools to the files you open. To run them on a whole repository, use:
+
+```bash
+sfg-contribution-tooling check # Report findings without changing files.
+sfg-contribution-tooling fix   # Format files and apply safe fixes.
+```
+
+Both also take files and directories, such as the changed files in a pre-commit hook. See `sfg-contribution-tooling check --help` and `sfg-contribution-tooling fix --help` for their options and exit statuses.
+
+The results are the same as when running the tools directly, with the configuration files of the repository. A configuration file is required if the repository contains files of its language, e.g. `dprint.jsonc` for any JSON file.
+
+#### Exclude Files
+
+To exclude files, such as vendored or generated code, use the mechanism of each tool. `check` and `fix` also apply it to files passed to them:
+
+| Tool                  | Exclusion                                                                                           |
+| --------------------- | --------------------------------------------------------------------------------------------------- |
+| `clang-format`        | [`.clang-format-ignore`](https://clang.llvm.org/docs/ClangFormat.html#clang-format-ignore)          |
+| `dprint`              | [`excludes`](https://dprint.dev/config/#excludes) in `dprint.jsonc`                                 |
+| `gersemi`             | [`.ignore`](https://github.com/BlankSpruce/gersemi#usage)                                           |
+| `ruff`                | [`extend-exclude`](https://docs.astral.sh/ruff/settings/#extend-exclude) in `ruff.toml`             |
+| `rumdl`               | [`exclude`](https://rumdl.dev/global-settings/#exclude) in `.rumdl.toml`                            |
+| `shellcheck`, `shfmt` | [`ignore = true`](https://github.com/mvdan/sh/blob/master/cmd/shfmt/shfmt.1.scd) in `.editorconfig` |
+| `ty`                  | [`src.exclude`](https://docs.astral.sh/ty/reference/configuration/#exclude_1) in `ty.toml`          |
+
+`check` and `fix` differ from the tools in the following:
+
+- Submodules and other repositories inside the repository are skipped unless a path inside one is passed.
+- `shellcheck` has no exclusions of its own, so it follows `.editorconfig` like `shfmt`.
+- `clang-format`, `shellcheck` and `shfmt` skip files that git ignores.
+- `gersemi` also applies `.ignore` and `.gitignore` to passed files.

@@ -1,0 +1,80 @@
+"""Fix suite: Applying the fixes of the tools."""
+
+from __future__ import annotations
+
+import unittest
+
+from tests.tool_samples import SAMPLES, ToolsTestCase
+
+# The tools whose findings are only reported.
+REPORTING_COMMANDS = ("ty", "shellcheck", "actionlint")
+
+
+class FixTest(ToolsTestCase):
+    def test_fixes_are_applied_and_other_findings_reported(self) -> None:
+        """Files with fixes match the clean samples, and the others are unchanged."""
+        self.write_samples(has_findings=True)
+        statuses, output = self.run_tools("fix", expected_status=1)
+
+        for command, (path, content, clean_content) in SAMPLES.items():
+            with self.subTest(command=command):
+                is_reported = command in REPORTING_COMMANDS
+                self.assertEqual(
+                    statuses[command], "findings" if is_reported else "fixed"
+                )
+                self.assertEqual(
+                    (self.directory / path).read_text(),
+                    content if is_reported else clean_content,
+                )
+
+        # These tools do not name the files they change.
+        self.assertIn("== gersemi ==\nCMakeLists.txt\n", output)
+        self.assertIn("== clang-format ==\nmain.cpp\n", output)
+
+    def test_second_fix_changes_nothing(self) -> None:
+        """After fixing everything, every tool passes."""
+        for command, (path, content, _) in SAMPLES.items():
+            if command not in REPORTING_COMMANDS:
+                self.write_file(path, content)
+
+        self.run_cli("fix")
+        statuses, output = self.run_tools("fix", "--skip", "actionlint")
+
+        self.assertEqual(output, "")
+        self.assertEqual(statuses.pop("actionlint"), "skipped")
+        self.assertEqual(set(statuses.values()), {"passed"})
+
+    def test_unsafe_fixes_are_only_reported(self) -> None:
+        """Unsafe fixes of ruff are not applied, even if the configuration has them."""
+        config = self.directory / "ruff.toml"
+        config.write_text("unsafe-fixes = true\n" + config.read_text())
+        content = (
+            "from __future__ import annotations\n\n\ndef f() -> None:\n    x = 1\n"
+        )
+        self.write_file("a.py", content)
+        self.run_cli("fix", "--scope", "lint", expected_status=1)
+        self.assertEqual((self.directory / "a.py").read_text(), content)
+
+    def test_scope_selects_the_fixes(self) -> None:
+        """Only the fixes of the chosen scope are applied."""
+        content = "from __future__ import annotations\n\nimport os\n\nx = [1,2]\n"
+        self.write_file("a.py", content)
+        self.run_cli("fix", "--scope", "format")
+        self.assertEqual(
+            (self.directory / "a.py").read_text(), content.replace("1,2", "1, 2")
+        )
+        self.run_cli("fix", "--scope", "lint")
+        self.assertNotIn("import os", (self.directory / "a.py").read_text())
+
+    def test_symlinks_are_kept(self) -> None:
+        """A symlink is not replaced by a formatted copy of its target."""
+        self.write_file("a.cpp", SAMPLES["clang-format"][1])
+        link = self.directory / "link.cpp"
+        link.symlink_to("a.cpp")
+        self.run_cli("fix")
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(link.read_text(), SAMPLES["clang-format"][2])
+
+
+if __name__ == "__main__":
+    unittest.main()
