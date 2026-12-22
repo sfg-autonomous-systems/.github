@@ -1,11 +1,10 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: sfg-contribution-tooling
 Source: https://github.com/sfg-autonomous-systems/.github
-Comment: The binaries are extracted unmodified from the wheels of the tool
- versions listed in the package description (dpkg -s sfg-contribution-tooling).
- The license files shipped in those wheels are installed next to this file.
- The dprint plugins in opt/sfg-contribution-tooling/share/dprint are the
- unmodified WebAssembly files of the plugin versions listed there as well.
+Comment: The binaries and dprint plugins are unmodified copies from the wheels
+ and upstream releases of the versions listed in the package description
+ (dpkg -s sfg-contribution-tooling). License files shipped in the wheels are
+ installed next to this file.
 
 Files: opt/sfg-contribution-tooling/bin/actionlint
 Copyright: 2021 rhysd
@@ -46,6 +45,12 @@ Files: opt/sfg-contribution-tooling/share/dprint/yaml.wasm
 Copyright: 2024-present Pig Fang
 License: MIT
 Comment: Source: https://github.com/g-plane/pretty_yaml
+
+Files: opt/sfg-contribution-tooling/bin/gersemi
+Copyright: Blank Spruce
+License: MPL-2.0
+Comment: Source: https://github.com/BlankSpruce/gersemi, the release tagged
+ with the version that gersemi --version prints.
 
 Files: opt/sfg-contribution-tooling/bin/ruff
 Copyright: 2022 Charles Marsh
@@ -96,6 +101,9 @@ License: Apache-2.0 WITH LLVM-exception
 
 License: GPL-3.0-or-later
  The full license text is in /usr/share/common-licenses/GPL-3.
+
+License: MPL-2.0
+ The full license text is in /usr/share/common-licenses/MPL-2.0.
 
 License: MIT
  Permission is hereby granted, free of charge, to any person obtaining a copy

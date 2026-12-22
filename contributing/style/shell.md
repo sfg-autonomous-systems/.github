@@ -1,6 +1,6 @@
 # Shell
 
-Semantic coding standards for shell scripts. Formatting is handled by `shfmt`, linting by `shellcheck`. See [Code Style & Tooling Guidelines](../code_style_and_tooling_guidelines.md) for the shared setup.
+Semantic coding standards for shell scripts. See [Code Style & Tooling Guidelines](../code_style_and_tooling_guidelines.md) for the shared setup.
 
 ## General
 

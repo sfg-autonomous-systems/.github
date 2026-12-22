@@ -1,7 +1,7 @@
 <!-- rumdl-disable-next-line MD063 -->
 # C/C++
 
-Semantic coding standards for C/C++. Formatting is handled by `clang-format`. See [Code Style & Tooling Guidelines](../code_style_and_tooling_guidelines.md) for the shared setup.
+Semantic coding standards for C/C++. See [Code Style & Tooling Guidelines](../code_style_and_tooling_guidelines.md) for the shared setup.
 
 ## Header Management
 
