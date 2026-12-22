@@ -22,9 +22,6 @@ if TYPE_CHECKING:
 class VsCodeSetup:
     """The settings and extensions that VS Code files get."""
 
-    # The name and settings of each language. The name is used for the comment above
-    # the settings of the language.
-    sections: list[tuple[str, dict[str, Any]]]
     # The VS Code extensions of all languages.
     extensions: list[str]
     # The settings of all languages merged by their strategies, without append markers.
@@ -34,12 +31,11 @@ class VsCodeSetup:
 
     @classmethod
     def from_raw(
-        cls, name: str, extensions: list[str], raw_settings: dict[str, Any]
+        cls, extensions: list[str], raw_settings: dict[str, Any]
     ) -> VsCodeSetup:
         """Create the setup of one language, taking the append markers off its keys.
 
         Args:
-            name: Name of the language, for the comment above its settings.
             extensions: The VS Code extensions of the language.
             raw_settings: The settings as written in the language setups file.
 
@@ -55,7 +51,7 @@ class VsCodeSetup:
         strategies: dict[tuple[str, ...], MergeStrategy] = {}
         settings = cls._strip_markers(raw_settings, (), strategies)
 
-        return cls([(name, settings)], list(extensions), settings, strategies)
+        return cls(list(extensions), settings, strategies)
 
     @classmethod
     def combine(cls, language_setups: Iterable[LanguageSetup]) -> VsCodeSetup:
@@ -82,7 +78,6 @@ class VsCodeSetup:
             strategy: MergeStrategy
             language: str
 
-        sections: list[tuple[str, dict[str, Any]]] = []
         extensions: dict[str, str] = {}
         settings: dict[str, Any] = {}
         # The merge strategy and first language of each setting by its key path,
@@ -92,8 +87,6 @@ class VsCodeSetup:
         for language_setup in language_setups:
             if language_setup.vscode is None:
                 continue
-
-            sections.extend(language_setup.vscode.sections)
 
             for extension in language_setup.vscode.extensions:
                 extensions.setdefault(extension.lower(), extension)
@@ -131,7 +124,7 @@ class VsCodeSetup:
 
         strategies = {key_path: origin.strategy for key_path, origin in origins.items()}
 
-        return cls(sections, list(extensions.values()), settings, strategies)
+        return cls(list(extensions.values()), settings, strategies)
 
     def merge_into(self, file_settings: dict[str, Any]) -> None:
         """Merge the settings into those of a file, the setup winning every difference.
@@ -145,47 +138,7 @@ class VsCodeSetup:
         self._merge(file_settings, self.settings, self.strategies, (), strict=False)
 
     def settings_to_string(self) -> str:
-        """Serialize a new 'settings.json', with a comment above each language's part.
-
-        Settings that languages give different values, which are appended settings
-        such as 'files.exclude', go under the settings of the first language,
-        which is the general one. A setting that several languages repeat with the same
-        value goes under the first of them.
-
-        Returns:
-            The text of the file, ending with a line break.
-        """
-        values: dict[str, list[Any]] = {}
-
-        for _, settings in self.sections:
-            for key, value in settings.items():
-                values.setdefault(key, []).append(value)
-
-        first_settings = self.sections[0][1] if self.sections else {}
-        first_keys = {
-            key
-            for key, key_values in values.items()
-            if key in first_settings
-            or any(not jsonc.are_equal(value, key_values[0]) for value in key_values)
-        }
-        written_keys = set(first_keys)
-        ordered_settings: dict[str, Any] = {}
-        comments: dict[str, str] = {}
-
-        for index, (name, settings) in enumerate(self.sections):
-            if index == 0:
-                keys = [key for key in self.settings if key in first_keys]
-            else:
-                keys = [key for key in settings if key not in written_keys]
-                written_keys.update(keys)
-
-            if not keys:
-                continue
-
-            comments[keys[0]] = f"{name} Settings"
-            ordered_settings.update((key, self.settings[key]) for key in keys)
-
-        return jsonc.dump(ordered_settings, comments=comments) + "\n"
+        return jsonc.dump(self.settings) + "\n"
 
     def extensions_to_string(self) -> str:
         return jsonc.dump({"recommendations": self.extensions}) + "\n"

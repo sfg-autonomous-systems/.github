@@ -82,7 +82,7 @@ def parse(text: str) -> tuple[Any, bool]:
         raise Error(f"cannot be parsed: {error}") from None
 
 
-def dump(value: Any, level: int = 0, comments: dict[str, str] | None = None) -> str:
+def dump(value: Any, level: int = 0) -> str:
     """Serialize a value with one line per object property.
 
     dprint keeps objects on one line if they start on one line, but wraps arrays that
@@ -91,23 +91,16 @@ def dump(value: Any, level: int = 0, comments: dict[str, str] | None = None) -> 
     Args:
         value: JSON value to serialize.
         level: Nesting depth of the value, which sets the indentation of its lines.
-        comments: Comments to write above properties of the value, by property key.
-            Properties of nested objects get no comments.
 
     Returns:
         The serialized value, without a trailing line break.
     """
     if isinstance(value, dict) and value:
         indent = _INDENT * (level + 1)
-        properties = []
-
-        for key, item in value.items():
-            comment = (
-                f"{indent}// {comments[key]}\n" if comments and key in comments else ""
-            )
-            properties.append(
-                f"{comment}{indent}{format_value(key)}: {dump(item, level + 1)}"
-            )
+        properties = [
+            f"{indent}{format_value(key)}: {dump(item, level + 1)}"
+            for key, item in value.items()
+        ]
 
         return "{\n" + ",\n".join(properties) + f"\n{_INDENT * level}}}"
 

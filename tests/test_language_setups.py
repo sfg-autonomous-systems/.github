@@ -33,7 +33,6 @@ def make_setup(settings: dict[str, Any]) -> dict[str, Any]:
         The raw language setup.
     """
     return {
-        "name": "Example",
         "configurationFiles": [],
         "ides": {"vscode": {"extensions": [], "settings": settings}},
     }
