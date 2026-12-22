@@ -4,7 +4,7 @@ How to clone repositories with their submodules, add submodules, write commit me
 
 ## Clone Using `--recurse-submodule`
 
-Many repositories withing the SFG project are interconnected, i.e. they embed each other as [git submodules](https://git-scm.com/book/en/v2/Git-Tools-Submodules) in order to promote reusability. Therefore, **it is essential that whenever you clone a repository you use the option `--recurse-submodule`**:
+Many repositories within the SFG project are interconnected, i.e. they embed each other as [git submodules](https://git-scm.com/book/en/v2/Git-Tools-Submodules) in order to promote reusability. Therefore, **it is essential that whenever you clone a repository you use the option `--recurse-submodule`**:
 
 ### Example
 
@@ -14,11 +14,10 @@ git clone --recurse-submodule git@github.com:sfg-autonomous-systems/<repository>
 
 ### I Forgot to Clone Using `--recurse-submodule`. What Do I Do?
 
-If you already cloned a repository without the flag, you can initialize the submodules at any time by running these commands from inside the repository's root directory:
+If you already cloned a repository without the flag, you can initialize the submodules at any time by running this command from inside the repository's root directory:
 
 ```bash
-git submodule init
-git submodule update --recursive
+git submodule update --init --recursive
 ```
 
 ## Ensure Added Submodules Have a Relative Path Inside the Parent Repository's `.gitmodules`
@@ -61,7 +60,7 @@ the SSH URL will be stored inside `.gitmodules`. If someone were to clone the pa
 
 - `git clone --recurse-submodule https://github.com/sfg-autonomous-systems/<repository>.git`
 
-git would still attempt to clone the embedded submodule via SSH **even though the parent repository was cloned via HTTPS**. Consequently, if the user doesn't have an SSH key set on his machine, he will be unable to clone the submodule.
+git would still attempt to clone the embedded submodule via SSH **even though the parent repository was cloned via HTTPS**. Consequently, if the user doesn't have an SSH key set up on their machine, they will be unable to clone the submodule.
 
 Using relative urls inside `.gitmodules` resolves this issue, i.e. submodules will be cloned via SSH if the parent repository is cloned via SSH, and vice versa.
 
