@@ -41,6 +41,10 @@ class VsCodeFile:
 
         text = files.read_text(filepath)
 
+        # VS Code accepts an empty file as one without any settings or extensions.
+        if not text.strip():
+            text = "{}"
+
         try:
             data, has_comments = jsonc.parse(text)
         except Error as error:
