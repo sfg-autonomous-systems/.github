@@ -102,14 +102,32 @@ class FixTest(ToolsTestCase):
         """A linked file in a submodule is unchanged, as it belongs to the submodule."""
         self.write_file("source/a.py", SAMPLES["ruff format"][1])
         self.run_git("init", "--quiet", directory="source")
+        # Without its configuration files, the tools would fail in the submodule.
+        self.run_cli("init", directory="source")
         self.run_git("add", ".", directory="source")
         self.run_git("commit", "--quiet", "--message", "Test", directory="source")
         self.run_git("submodule", "add", "./source", "mod")
         self.write_file(".gitignore", "source\n")
         (self.directory / "a.py").symlink_to("mod/a.py")
-        self.run_cli("fix")
+
+        for args in ([], ["a.py"]):
+            with self.subTest(args=args):
+                self.run_cli("fix", *args)
+                self.assertEqual(
+                    (self.directory / "mod" / "a.py").read_text(),
+                    SAMPLES["ruff format"][1],
+                )
+
+    def test_newline_in_name_is_supported(self) -> None:
+        """Files with such names are fixed and named like any other."""
+        for path in ("a\nb.json", "c.json", "d\n/e.json"):
+            self.write_file(path, SAMPLES["dprint"][1])
+
+        statuses, output = self.run_tools("fix")
+        self.assertEqual(statuses["dprint"], "fixed")
+        self.assertIn("== dprint ==\na\nb.json\nc.json\nd\n/e.json\n", output)
         self.assertEqual(
-            (self.directory / "mod" / "a.py").read_text(), SAMPLES["ruff format"][1]
+            (self.directory / "a\nb.json").read_text(), SAMPLES["dprint"][2]
         )
 
 

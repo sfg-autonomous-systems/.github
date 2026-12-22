@@ -124,7 +124,7 @@ To exclude files, such as vendored or generated code, use the mechanism of each 
 `check` and `fix` differ from the tools in the following:
 
 - Submodules and other repositories inside the repository are skipped unless a path inside one is passed.
-- Symlinks found in directories are skipped.
+- Symlinks are skipped, except for passed ones to directories.
 - Exclusions also apply to passed files.
 - `shellcheck` has no exclusions of its own, so it follows those of `shfmt`.
 - `clang-format`, `shellcheck` and `shfmt` skip files that git ignores.

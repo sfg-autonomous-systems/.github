@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -10,6 +11,8 @@ from sfg_contribution_tooling.tools.searching_tool import SearchingTool
 from sfg_contribution_tooling.tools.status import Status
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from sfg_contribution_tooling.repository import Repository
     from sfg_contribution_tooling.tools.options import Options
 
@@ -157,9 +160,7 @@ class Rumdl(SearchingTool):
         Returns:
             The arguments, which are empty if no path is excluded.
         """
-        patterns = self._get_exclude_patterns(repository)
-
-        if not patterns:
+        if not self._get_excluded_paths(repository):
             return []
 
         # For a single directory, rumdl takes the exclusions from the configuration file
@@ -175,11 +176,40 @@ class Rumdl(SearchingTool):
         if process.exit_status != 0:
             return []
 
-        excludes = json.loads(process.stdout)["global"]["exclude"]
+        config = json.loads(process.stdout)["global"]
+        excluded_paths = [
+            path
+            for path in self._get_excluded_paths(repository)
+            # Only checks files of other types if the configuration file includes them.
+            if config["include"] or self._is_supported(path) or path.is_dir()
+        ]
+        excludes = [*config["exclude"], *self._group_patterns(excluded_paths)]
         # The value is TOML, whose strings can be written as in JSON.
         return [
             "--config",
-            f"global.exclude={json.dumps([*excludes, *patterns], ensure_ascii=False)}",
+            f"global.exclude={json.dumps(excludes, ensure_ascii=False)}",
+        ]
+
+    def _group_patterns(self, paths: list[Path]) -> list[str]:
+        """Create one pattern per directory for the paths in it.
+
+        All patterns are a single argument, which Linux limits to 128 KB. Without
+        recursion, thousands of files in the same directory can be excluded.
+
+        Args:
+            paths: The absolute paths.
+
+        Returns:
+            The patterns.
+        """
+        names: dict[Path, list[str]] = {}
+
+        for path in paths:
+            names.setdefault(path.parent, []).append(self._create_pattern(path.name))
+
+        return [
+            f"{self._create_pattern(os.path.join(parent, ''))}{{{','.join(children)}}}"
+            for parent, children in names.items()
         ]
 
     @staticmethod

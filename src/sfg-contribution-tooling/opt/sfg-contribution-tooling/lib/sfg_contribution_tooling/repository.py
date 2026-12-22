@@ -52,7 +52,7 @@ class Repository:
         """Find the repositories the paths are in.
 
         A path in a submodule belongs to the submodule, as it is a repository of its
-        own.
+        own. Symlinks are skipped, except for those to directories.
 
         Args:
             paths: The passed files and directories.
@@ -68,6 +68,12 @@ class Repository:
         git_roots: set[Path] = set()
 
         for path in paths:
+            # Skipped like those found in directories, as the target can be in a
+            # submodule. A broken link is not an error, as the submodule may not be
+            # checked out.
+            if path.is_symlink() and not path.is_dir():
+                continue
+
             if not path.exists():
                 raise Error(f"{path}: no such file or directory")
 

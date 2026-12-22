@@ -60,6 +60,11 @@ class Ty(PythonTool):
             process.output,
         )
 
+    @staticmethod
+    def _escape(character: str) -> str:
+        # Rejects a backslash, even an escaped one.
+        return "?" if character == "\\" else PythonTool._escape(character)
+
     def fix(self, command: str, repository: Repository, options: Options) -> Result:
         # Without the dependencies installed, 'ty check --fix' removes 'ty: ignore'
         # comments that are needed.

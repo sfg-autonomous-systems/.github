@@ -34,6 +34,8 @@ class Actionlint(Tool):
                     # Otherwise, it takes the one in 'PATH', if there is any.
                     "-shellcheck",
                     str(constants.BINARY_DIRECTORY / "shellcheck"),
+                    # Not packaged, so the findings would depend on the machine.
+                    "-pyflakes=",
                     "-color" if options.has_colors else "-no-color",
                 ],
                 self._find_files(repository),

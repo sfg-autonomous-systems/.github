@@ -67,8 +67,6 @@ class SearchingTool(Tool):
         """Get the excluded paths as glob patterns.
 
         The patterns are absolute, as some tools match relative ones in every directory.
-        The tools do not agree on which characters are special or how to escape them,
-        but all of them match any character with a question mark.
 
         Args:
             repository: The repository.
@@ -77,6 +75,22 @@ class SearchingTool(Tool):
             The patterns.
         """
         return [
-            re.sub(r"[^\w./-]", "?", str(path))
+            self._create_pattern(str(path))
             for path in self._get_excluded_paths(repository)
         ]
+
+    def _create_pattern(self, path: str) -> str:
+        return re.sub(r"[^\w./-]", lambda match: self._escape(match[0]), path)
+
+    @staticmethod
+    def _escape(character: str) -> str:
+        """Escape a character that can be special in the glob patterns of the tool.
+
+        Args:
+            character: The character.
+
+        Returns:
+            The pattern that matches the character. If the tool cannot escape it, a
+            question mark, which also matches any other character.
+        """
+        return f"\\{character}"

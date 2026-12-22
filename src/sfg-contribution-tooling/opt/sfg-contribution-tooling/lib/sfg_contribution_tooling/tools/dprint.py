@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
@@ -58,10 +59,15 @@ class Dprint(SearchingTool):
         process = self._run_on_paths(
             ["check", "--incremental=false", "--list-different"], repository, options
         )
+        # Prints one absolute path per line, but a path can contain newlines itself.
+        root = re.escape(os.path.join(repository.root, ""))
         contents = self._read_contents(
             [
                 Path(path).relative_to(repository.root)
-                for path in process.plain_stdout.splitlines()
+                for path in re.split(
+                    rf"\n(?={root})", process.plain_stdout.removesuffix("\n")
+                )
+                if path
             ],
             repository,
         )
@@ -101,6 +107,15 @@ class Dprint(SearchingTool):
             f"./{path}"
             for path in (*repository.directories, *repository.explicit_files)
         ]
+
+    @staticmethod
+    def _escape(character: str) -> str:
+        # Does not support backslashes in patterns. These two would negate the brackets,
+        # and are only special at the start of a pattern.
+        if character in "!^":
+            return character
+
+        return "?" if character == "\\" else f"[{character}]"
 
     def _run_command(
         self, args: list[str], repository: Repository, options: Options

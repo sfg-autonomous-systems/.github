@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
+import sys
 import unittest
 from unittest import mock
 
-from tests.support import PROGRAM_NAME
+from tests.support import INSTALL_PREFIX, PROGRAM_NAME
 from tests.tool_samples import SAMPLES, ToolsTestCase
 
 FIX_HINT = f"Run '{PROGRAM_NAME} fix' to apply the available fixes."
@@ -216,6 +218,67 @@ class CheckTest(ToolsTestCase):
         result = self.run_cli("check", "missing", expected_status=2)
         self.assertIn("missing: no such file or directory", result.stderr)
 
+    def test_pyflakes_of_the_machine_is_not_used(self) -> None:
+        """The findings of actionlint do not depend on the programs in 'PATH'."""
+        path, _, clean_content = SAMPLES["actionlint"]
+        self.write_file(
+            path,
+            clean_content.replace("run: ls", "run: import os\n        shell: python"),
+        )
+        self.write_file(
+            "bin/pyflakes", "#!/bin/sh\necho '<stdin>:1:1: Unused import'\nexit 1\n"
+        )
+        (self.directory / "bin" / "pyflakes").chmod(0o755)
+
+        with mock.patch.dict(
+            os.environ, {"PATH": f"{self.directory / 'bin'}:{os.environ['PATH']}"}
+        ):
+            statuses, _ = self.run_tools("check", path)
+
+        self.assertEqual(statuses["actionlint"], "passed")
+
+    def test_closed_pipe_ends_without_a_traceback(self) -> None:
+        """A reader that stops early, such as 'head', causes no error message."""
+        for closes_stderr in (False, True):
+            with self.subTest(closes_stderr=closes_stderr):
+                read_end, write_end = os.pipe()
+                os.close(read_end)
+
+                with open(write_end, "wb") as pipe:
+                    result = subprocess.run(
+                        [PROGRAM_NAME, "check"],
+                        cwd=self.directory,
+                        stdout=pipe,
+                        stderr=pipe if closes_stderr else subprocess.PIPE,
+                        check=False,
+                    )
+
+                self.assertEqual(result.returncode, 2)
+                self.assertFalse(result.stderr)
+
+    def test_unexpected_exception_is_a_failure(self) -> None:
+        """A bug has a traceback and status 2, as status 1 stands for findings."""
+        code = (
+            "import sys\n"
+            "from unittest import mock\n"
+            f"sys.path.insert(0, {str(INSTALL_PREFIX / 'lib')!r})\n"
+            "from sfg_contribution_tooling import __main__, tool_runner\n"
+            "sys.argv = ['', 'check']\n"
+            "with mock.patch.object(\n"
+            "    tool_runner.ToolRunner, 'run', side_effect=ValueError('Test')\n"
+            "):\n"
+            "    sys.exit(__main__.main())\n"
+        )
+        result = subprocess.run(
+            [sys.executable, "-B", "-c", code],
+            cwd=self.directory,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("ValueError: Test", result.stderr)
+
 
 class PathsTest(ToolsTestCase):
     def assert_checked(self, *args: str, expected: list[str]) -> None:
@@ -298,6 +361,28 @@ class PathsTest(ToolsTestCase):
 
                 self.assert_checked(expected=[])
 
+    def test_passed_symlinks_are_skipped(self) -> None:
+        """A passed link to a file is skipped, even a broken one, but not the others."""
+        self.write_file("a.py", SAMPLES["ruff format"][1])
+        self.write_file("b.py", SAMPLES["ruff format"][1])
+        (self.directory / "link.py").symlink_to("b.py")
+        (self.directory / "broken.py").symlink_to("missing.py")
+
+        statuses, output = self.run_tools(
+            "check", "link.py", "broken.py", "a.py", expected_status=1
+        )
+        self.assertEqual(statuses["ruff format"], "findings")
+        self.assertIn("a.py", output)
+        self.assertNotIn("b.py", output)
+
+        statuses, _ = self.run_tools("check", "link.py", "broken.py")
+        self.assertEqual(set(statuses.values()), {"no files"})
+
+        # A link to a directory still stands for the directory.
+        self.write_file("directory/a.py", SAMPLES["ruff format"][1])
+        (self.directory / "link").symlink_to("directory")
+        self.run_cli("check", "link", expected_status=1)
+
     def test_exclusions_of_rumdl_are_kept_with_submodules(self) -> None:
         """Excluding the submodule does not replace the configured exclusions."""
         self.add_submodule()
@@ -327,6 +412,38 @@ class PathsTest(ToolsTestCase):
         statuses, _ = self.run_tools("check", name, expected_status=1)
         self.assertEqual(statuses.pop("actionlint"), "no files")
         self.assertEqual(set(statuses.values()), {"findings"})
+
+    def test_exclusions_do_not_match_similar_paths(self) -> None:
+        """Special characters in an excluded path only match themselves."""
+        name = "!a [b]{c}*?^'\"#$~+d"
+        similar_name = re.sub(r"\W", "_", name)
+        self.write_samples_to(f"{name}/", f"{similar_name}/")
+        # Another repository is left out like a submodule.
+        self.run_git("init", "--quiet", directory=name)
+        self.run_git("add", ".", directory=name)
+        self.run_git("commit", "--quiet", "--message", "Test", directory=name)
+
+        statuses, output = self.run_tools("check", expected_status=1)
+        self.assertEqual(statuses.pop("actionlint"), "no files")
+        self.assertEqual(set(statuses.values()), {"findings"})
+        self.assertIn(similar_name, output)
+        self.assertNotIn(name, output)
+
+    def test_many_paths_can_be_excluded(self) -> None:
+        """The exclusions of rumdl fit into one argument, which has a size limit."""
+        content = SAMPLES["rumdl"][1]
+
+        for index in range(3000):
+            self.write_file(f"top/other_file_{index:04}.md", content)
+            self.write_file(f"top/other_file_with_a_long_name_{index:04}.txt", "")
+
+        self.write_file("top/k/README.md", content)
+        statuses, output = self.run_tools(
+            "check", "--no-recursive", ".", "top/k", expected_status=1
+        )
+        self.assertEqual(statuses["rumdl"], "findings")
+        self.assertIn("top/k/README.md", output)
+        self.assertNotIn("other_file", output)
 
     def test_passed_files_are_checked_only_by_the_tools_of_their_language(self) -> None:
         """Every sample can be passed at once, as by a pre-commit hook."""

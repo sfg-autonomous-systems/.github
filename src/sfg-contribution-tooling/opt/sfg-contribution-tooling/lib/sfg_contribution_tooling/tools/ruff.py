@@ -190,6 +190,11 @@ class Ruff(PythonTool):
         )
 
     @staticmethod
+    def _escape(character: str) -> str:
+        # Splits the patterns at each comma, even at an escaped one.
+        return "?" if character == "," else PythonTool._escape(character)
+
+    @staticmethod
     def _has_only_syntax_errors(process: ToolProcess) -> bool:
         """Check whether the formatter only failed because of files it cannot parse.
 
