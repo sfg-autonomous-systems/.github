@@ -42,6 +42,15 @@ SAMPLES = {
     ),
 }
 
+# The tools whose findings are only reported.
+REPORTING_COMMANDS = ("ty", "shellcheck", "actionlint")
+
+# The variables that make the tools create annotations in a workflow.
+GITHUB_OUTPUT_FORMAT = {
+    "RUFF_OUTPUT_FORMAT": "github",
+    "RUMDL_OUTPUT_FORMAT": "github",
+}
+
 
 class ToolsTestCase(CliTestCase):
     """Runs 'check' and 'fix' in a git repository with the shipped configuration."""

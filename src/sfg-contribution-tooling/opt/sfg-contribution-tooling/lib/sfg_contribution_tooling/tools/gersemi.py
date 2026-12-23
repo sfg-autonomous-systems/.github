@@ -124,5 +124,4 @@ class Gersemi(Tool):
         return Result(
             Status.Findings if process.exit_status in (1, 123) else Status.Failed,
             process.output,
-            has_fixes="would be reformatted" in process.plain_stderr,
         )

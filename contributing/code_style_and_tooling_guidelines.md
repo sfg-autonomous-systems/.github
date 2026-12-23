@@ -127,5 +127,6 @@ To exclude files, such as vendored or generated code, use the mechanism of each 
 - Symlinks are skipped, except for passed ones to directories.
 - Exclusions also apply to passed files.
 - `shellcheck` has no exclusions of its own, so it follows those of `shfmt`.
+- `shellcheck` skips zsh scripts, as it does not support them.
 - `clang-format`, `shellcheck` and `shfmt` skip files that git ignores.
 - `gersemi` does not warn about commands it does not know.

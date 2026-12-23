@@ -33,6 +33,8 @@ class Tool(abc.ABC):
     commands: ClassVar[dict[str, frozenset[Scope]]]
     # The configuration files the tool needs in the repository root.
     configuration_files: ClassVar[tuple[str, ...]] = ()
+    # Whether 'fix' changes files, instead of only reporting the findings.
+    can_fix: ClassVar[bool] = True
 
     # Limits the arguments of one call, as Linux allows about 2 MB including the
     # environment.
@@ -205,6 +207,24 @@ class Tool(abc.ABC):
         return result.stdout
 
     @staticmethod
+    def _read_shebang(filepath: Path) -> bytes:
+        """Read the first line of a script.
+
+        Args:
+            filepath: The path of the file.
+
+        Returns:
+            The line, or nothing if it is not a shebang or the file cannot be read.
+        """
+        try:
+            with filepath.open("rb") as file:
+                first_line = file.readline(256)
+        except OSError:
+            return b""
+
+        return first_line if first_line.startswith(b"#!") else b""
+
+    @staticmethod
     def _pass(process: ToolProcess) -> Result:
         """Create the result of a tool that found nothing, showing only its warnings."""
         return Result(
@@ -236,7 +256,7 @@ class Tool(abc.ABC):
     def _add_changed_files(
         result: Result, contents: dict[Path, bytes], repository: Repository
     ) -> Result:
-        """Add the changed files to the result of a tool that does not name them.
+        """Add the changed files to the result, unless the tool names them itself.
 
         Args:
             result: The result of the tool.
@@ -245,11 +265,15 @@ class Tool(abc.ABC):
             repository: The repository.
 
         Returns:
-            The result with the changed files in front of its output.
+            The result with the changed files in front of its output, and the status for
+            fixed files if there are any and nothing is left.
 
         Raises:
             Error: If a file cannot be read.
         """
+        if result.names_changed_files:
+            return result
+
         changed_files = [
             filepath
             for filepath, content in contents.items()

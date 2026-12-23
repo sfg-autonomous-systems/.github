@@ -16,8 +16,8 @@ class Result:
     status: Status
     # Only the output worth showing, so it is empty if the tool has nothing to report.
     output: str = ""
-    # Whether 'fix' would change files.
-    has_fixes: bool = False
+    # Whether the output already names the files that 'fix' changed.
+    names_changed_files: bool = False
 
     @classmethod
     def combine(cls, results: Iterable[Result]) -> Result:
@@ -40,5 +40,5 @@ class Result:
                 default=Status.NoFiles,
             ),
             "".join(result.output for result in results),
-            any(result.has_fixes for result in results),
+            any(result.names_changed_files for result in results),
         )

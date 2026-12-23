@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import os
 import unittest
+from unittest import mock
 
-from tests.tool_samples import SAMPLES, ToolsTestCase
-
-# The tools whose findings are only reported.
-REPORTING_COMMANDS = ("ty", "shellcheck", "actionlint")
+from tests.tool_samples import (
+    GITHUB_OUTPUT_FORMAT,
+    REPORTING_COMMANDS,
+    SAMPLES,
+    ToolsTestCase,
+)
 
 
 class FixTest(ToolsTestCase):
@@ -53,6 +57,27 @@ class FixTest(ToolsTestCase):
         self.assertIn("== ruff format ==\na/changed.py\nscript\n2 files", output)
         self.assertIn("== dprint ==\na/changed.json\nError formatting", output)
         self.assertNotIn("\nformatted.", output)
+
+    def test_output_format_does_not_change_the_result(self) -> None:
+        """Changed files are noticed and named in a format that leaves them out."""
+        # Git ignores the directory, but the tools check it if it is passed.
+        self.write_file(".gitignore", "ignored\n")
+
+        for args, directory in (([], ""), (["ignored"], "ignored/")):
+            for command in ("ruff check", "ruff format", "rumdl"):
+                path, content, clean_content = SAMPLES[command]
+                self.write_file(f"{directory}{path}", content)
+
+                with (
+                    self.subTest(command=command, args=args),
+                    mock.patch.dict(os.environ, GITHUB_OUTPUT_FORMAT),
+                ):
+                    statuses, output = self.run_tools("fix", *args)
+                    self.assertEqual(statuses[command], "fixed")
+                    self.assertIn(f"== {command} ==\n{directory}{path}\n", output)
+                    self.assertEqual(
+                        (self.directory / directory / path).read_text(), clean_content
+                    )
 
     def test_second_fix_changes_nothing(self) -> None:
         """After fixing everything, every tool passes."""
@@ -123,8 +148,13 @@ class FixTest(ToolsTestCase):
         for path in ("a\nb.json", "c.json", "d\n/e.json"):
             self.write_file(path, SAMPLES["dprint"][1])
 
+        for path in ("a\nb.sh", "a\rb.sh", "a\fb.sh"):
+            self.write_file(path, SAMPLES["shfmt"][1])
+
         statuses, output = self.run_tools("fix")
         self.assertEqual(statuses["dprint"], "fixed")
+        self.assertEqual(statuses["shellcheck"], "passed")
+        self.assertEqual(statuses["shfmt"], "fixed")
         self.assertIn("== dprint ==\na\nb.json\nc.json\nd\n/e.json\n", output)
         self.assertEqual(
             (self.directory / "a\nb.json").read_text(), SAMPLES["dprint"][2]

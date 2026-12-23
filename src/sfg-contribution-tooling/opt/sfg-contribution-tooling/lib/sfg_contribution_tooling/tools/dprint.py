@@ -141,9 +141,7 @@ class Dprint(SearchingTool):
             return Result(Status.NoFiles)
 
         if process.exit_status == 20 or self._has_only_syntax_errors(process):
-            return Result(
-                Status.Findings, process.output, has_fixes=bool(process.stdout.strip())
-            )
+            return Result(Status.Findings, process.output)
 
         return Result(Status.Failed, process.output)
 

@@ -11,9 +11,14 @@ import unittest
 from unittest import mock
 
 from tests.support import INSTALL_PREFIX, PROGRAM_NAME
-from tests.tool_samples import SAMPLES, ToolsTestCase
+from tests.tool_samples import (
+    GITHUB_OUTPUT_FORMAT,
+    REPORTING_COMMANDS,
+    SAMPLES,
+    ToolsTestCase,
+)
 
-FIX_HINT = f"Run '{PROGRAM_NAME} fix' to apply the available fixes."
+FIX_HINT = f"Run '{PROGRAM_NAME} fix' to apply any available fixes."
 
 
 class CheckTest(ToolsTestCase):
@@ -154,14 +159,71 @@ class CheckTest(ToolsTestCase):
     def test_rumdl_findings_belong_to_scopes(self) -> None:
         """Only findings that can be fixed belong to the format scope."""
         self.write_file("README.md", "# Title\n\n<b>Text</b>\n")
-        result = self.run_cli("check", expected_status=1)
-        self.assertNotIn(FIX_HINT, result.stdout)
+        self.run_cli("check", expected_status=1)
         self.run_cli("check", "--scope", "lint", expected_status=1)
         self.run_cli("check", "--scope", "format")
 
         self.write_file("README.md", SAMPLES["rumdl"][1])
         result = self.run_cli("check", "--scope", "format", expected_status=1)
         self.assertIn(FIX_HINT, result.stdout)
+
+    def test_hint_is_only_shown_for_tools_that_can_fix(self) -> None:
+        """Findings of the tools that only report them do not lead to the hint."""
+        for command, (path, content, clean_content) in SAMPLES.items():
+            with self.subTest(command=command):
+                self.write_file(path, content)
+                result = self.run_cli("check", expected_status=1)
+                self.assertEqual(
+                    FIX_HINT in result.stdout, command not in REPORTING_COMMANDS
+                )
+                self.write_file(path, clean_content)
+
+    def test_output_format_does_not_change_the_result(self) -> None:
+        """The diff and the hint do not depend on the format of the findings."""
+        for command, line in (("ruff check", "-import os"), ("rumdl", "+++ README.md")):
+            path, content, clean_content = SAMPLES[command]
+            self.write_file(path, content)
+
+            with (
+                self.subTest(command=command),
+                mock.patch.dict(os.environ, GITHUB_OUTPUT_FORMAT),
+            ):
+                output = self.run_cli("check", expected_status=1).stdout
+                self.assertIn("::", output)
+                self.assertIn(FIX_HINT, output)
+                output = self.run_cli("check", "--diff", expected_status=1).stdout
+                self.assertIn(line, output)
+                self.assertIn(FIX_HINT, output)
+
+            self.write_file(path, clean_content)
+
+    def test_diff_is_left_out_if_nothing_can_be_fixed(self) -> None:
+        """Only the findings are shown, without a message about unsafe fixes."""
+        self.write_file(
+            "a.py",
+            "from __future__ import annotations\n\n\ndef f() -> None:\n    x = 1\n",
+        )
+        args = ("check", "--scope", "lint")
+        self.assertEqual(
+            self.run_cli(*args, "--diff", expected_status=1).stdout,
+            self.run_cli(*args, expected_status=1).stdout,
+        )
+
+    def test_zsh_scripts_are_only_formatted(self) -> None:
+        """Shellcheck skips them, but not a bash script with their suffix."""
+        (self.directory / ".shellcheckrc").unlink()
+        self.write_file("a.zsh", "echo  ${1}\n")
+        self.write_file("script", "#!/usr/bin/env zsh\necho  ${1}\n")
+        statuses, output = self.run_tools("check", expected_status=1)
+        self.assertEqual(statuses["shellcheck"], "no files")
+        self.assertIn("== shfmt ==\na.zsh\nscript\n", output)
+
+        self.run_cli("init")
+        self.write_file("bash.zsh", SAMPLES["shellcheck"][1])
+        statuses, output = self.run_tools("check", expected_status=1)
+        self.assertEqual(statuses["shellcheck"], "findings")
+        self.assertIn("In bash.zsh line 2", output)
+        self.assertNotIn("SC1071", output)
 
     def test_diff_shows_changes_and_other_findings(self) -> None:
         """The diff contains every change, and other findings are still shown."""

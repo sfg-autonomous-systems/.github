@@ -18,6 +18,7 @@ class Ty(PythonTool):
     name = "ty"
     commands: ClassVar[dict[str, frozenset[Scope]]] = {name: frozenset({Scope.Lint})}
     configuration_files = ("ty.toml",)
+    can_fix = False
 
     def check(self, command: str, repository: Repository, options: Options) -> Result:
         paths = self._get_paths(repository)

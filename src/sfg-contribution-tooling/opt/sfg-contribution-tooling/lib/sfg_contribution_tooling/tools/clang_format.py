@@ -105,7 +105,7 @@ class ClangFormat(Tool):
             return self._pass(process)
 
         if not options.shows_diff:
-            return Result(Status.Findings, process.output, has_fixes=True)
+            return Result(Status.Findings, process.output)
 
         return Result.combine(
             self._create_diff(filename, repository, options) for filename in filenames
@@ -129,7 +129,7 @@ class ClangFormat(Tool):
                 tofile=filename,
             )
         ]
-        return Result(Status.Findings, "".join(lines), has_fixes=True)
+        return Result(Status.Findings, "".join(lines))
 
     @staticmethod
     def _split_lines(text: str) -> list[str]:

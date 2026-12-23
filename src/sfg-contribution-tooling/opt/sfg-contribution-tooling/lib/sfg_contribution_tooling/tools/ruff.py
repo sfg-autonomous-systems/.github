@@ -55,48 +55,55 @@ class Ruff(PythonTool):
         result = self._run_command(self._READ_ONLY_CHECK_ARGS, repository, options)
 
         # The diff leaves out all findings that cannot be fixed, even syntax errors.
-        if options.shows_diff and result.has_fixes:
+        # Whether there are others is not clear from the output, as its format varies.
+        if options.shows_diff and result.status is Status.Findings:
             diff = self._run_command(
                 ["check", "--no-cache", "--no-unsafe-fixes", "--diff"],
                 repository,
                 options,
             )
-            return Result.combine([result, diff])
+
+            if diff.status is not Status.Passed:
+                return Result.combine([result, diff])
 
         return result
 
     def fix(self, command: str, repository: Repository, options: Options) -> Result:
         if command == self._FORMAT:
-            contents = self._read_contents(
-                self._find_unformatted_files(repository, options), repository
-            )
-            result = self._run_command(["format"], repository, options)
-            return self._add_changed_files(result, contents, repository)
-
-        return self._run_command(
-            [
+            check_args = ["format", "--check", "--no-cache"]
+            fix_args = ["format"]
+        else:
+            check_args = self._READ_ONLY_CHECK_ARGS
+            fix_args = [
                 "check",
                 "--fix",
                 "--no-fix-only",
                 "--no-unsafe-fixes",
                 "--show-fixes",
-            ],
-            repository,
-            options,
-        )
+            ]
 
-    def _find_unformatted_files(
-        self, repository: Repository, options: Options
+        contents = self._read_contents(
+            self._find_fixable_files(check_args, repository, options), repository
+        )
+        result = self._run_command(fix_args, repository, options)
+        return self._add_changed_files(result, contents, repository)
+
+    def _find_fixable_files(
+        self, args: list[str], repository: Repository, options: Options
     ) -> list[Path]:
-        """Find the files to format, as the formatter only prints how many it changed.
+        """Find the files that a fix can change.
+
+        The formatter only prints how many it changed, and the linter prints nothing
+        about its fixes in some output formats, such as the one for GitHub.
 
         Args:
+            args: Arguments of ruff to check the files without changing them.
             repository: The repository.
             options: The options.
 
         Returns:
-            The files, relative to the repository root. Empty if ruff fails, which
-            formatting then reports.
+            The files, relative to the repository root. Empty if ruff fails, which the
+            fix then reports.
 
         Raises:
             Error: If ruff cannot be run.
@@ -107,16 +114,18 @@ class Ruff(PythonTool):
             return []
 
         process = self._run_on_paths(
-            ["format", "--check", "--no-cache", "--output-format", "json"],
+            [*args, "--output-format", "json"],
             paths,
             repository,
             options,
         )
-        return [
-            Path(finding["filename"]).relative_to(repository.root)
-            for finding in json.loads(process.stdout or "[]")
-            if finding["code"] == "unformatted"
-        ]
+        return list(
+            dict.fromkeys(
+                Path(finding["filename"]).relative_to(repository.root)
+                for finding in json.loads(process.stdout or "[]")
+                if finding["fix"]
+            )
+        )
 
     def _run_command(
         self, args: list[str], repository: Repository, options: Options
@@ -127,30 +136,25 @@ class Ruff(PythonTool):
             return Result(Status.NoFiles)
 
         process = self._run_on_paths(args, paths, repository, options)
+        # The linter lists its fixes by file.
+        names_changed_files = (
+            re.search(r"\bFixed \d+ error|\([1-9]\d* fixed", process.plain_stdout)
+            is not None
+        )
 
         if process.exit_status == 0:
             if "No Python files found" in process.plain_stderr:
                 return Result(Status.NoFiles)
 
-            if re.search(
-                r"\bFixed \d+ error|\([1-9]\d* fixed|[1-9]\d* files? reformatted",
-                process.plain_stdout,
+            if names_changed_files or re.search(
+                r"[1-9]\d* files? reformatted", process.plain_stdout
             ):
-                return Result(Status.Fixed, process.output)
+                return Result(Status.Fixed, process.output, names_changed_files)
 
             return self._pass(process)
 
         if process.exit_status == 1 or self._has_only_syntax_errors(process):
-            return Result(
-                Status.Findings,
-                process.output,
-                has_fixes=re.search(
-                    r"fixable with|would be reformatted|^\+\+\+ ",
-                    process.plain_stdout + process.plain_stderr,
-                    re.MULTILINE,
-                )
-                is not None,
-            )
+            return Result(Status.Findings, process.output, names_changed_files)
 
         return Result(Status.Failed, process.output)
 

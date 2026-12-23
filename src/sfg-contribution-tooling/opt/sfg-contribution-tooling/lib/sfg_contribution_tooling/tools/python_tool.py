@@ -34,10 +34,4 @@ class PythonTool(SearchingTool):
         if filepath.suffix or not filepath.is_absolute():
             return False
 
-        try:
-            with filepath.open("rb") as file:
-                first_line = file.readline(256)
-        except OSError:
-            return False
-
-        return first_line.startswith(b"#!") and b"python" in first_line
+        return b"python" in self._read_shebang(filepath)

@@ -154,6 +154,9 @@ class ToolRunner:
             print(f"{command:<{width}}{result.status.value}")
 
         if not self._applies_fixes and any(
-            result.has_fixes for result in results.values()
+            results[command].status is Status.Findings
+            for tool in self.TOOLS
+            if tool.can_fix
+            for command in tool.commands
         ):
-            print(f"\nRun '{constants.PROGRAM_NAME} fix' to apply the available fixes.")
+            print(f"\nRun '{constants.PROGRAM_NAME} fix' to apply any available fixes.")

@@ -65,7 +65,8 @@ class Shfmt(Tool):
         scripts: list[Path] = []
 
         for process in self._run_on_files(
-            ["--apply-ignore", "--find"],
+            # Separates the names by null characters, as they can contain newlines.
+            ["--apply-ignore", "--find=0"],
             repository.files,
             repository,
             Options(frozenset(), shows_diff=False, has_colors=False),
@@ -73,7 +74,7 @@ class Shfmt(Tool):
             if process.exit_status != 0:
                 raise Error(process.output.strip())
 
-            scripts += map(Path, process.stdout.splitlines())
+            scripts += map(Path, filter(None, process.stdout.split("\0")))
 
         return scripts
 
@@ -82,9 +83,7 @@ class Shfmt(Tool):
             return self._pass(process)
 
         if self._has_only_syntax_errors(process):
-            return Result(
-                Status.Findings, process.output, has_fixes=bool(process.stdout.strip())
-            )
+            return Result(Status.Findings, process.output)
 
         return Result(Status.Failed, process.output)
 

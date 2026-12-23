@@ -20,6 +20,7 @@ class Actionlint(Tool):
 
     name = "actionlint"
     commands: ClassVar[dict[str, frozenset[Scope]]] = {name: frozenset({Scope.Lint})}
+    can_fix = False
 
     _WORKFLOW_DIRECTORY: ClassVar[Path] = Path(".github") / "workflows"
 
