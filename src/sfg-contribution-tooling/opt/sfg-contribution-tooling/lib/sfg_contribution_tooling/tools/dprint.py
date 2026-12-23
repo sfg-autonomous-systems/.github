@@ -105,9 +105,20 @@ class Dprint(SearchingTool):
         # Its configuration file decides on the types of the passed files. Without the
         # prefix, a path starting with an exclamation mark would be excluded.
         return [
-            f"./{path}"
-            for path in (*repository.directories, *repository.explicit_files)
+            *(
+                self._create_path(str(path), suffix="/**/*")
+                for path in repository.directories
+            ),
+            *(self._create_path(str(path)) for path in repository.explicit_files),
         ]
+
+    def _create_path(self, path: str, suffix: str = "") -> str:
+        # Only paths with these two characters are taken for patterns. An escaped
+        # directory needs the suffix, as it is no longer recognized as one.
+        if re.search(r"[*?]", path):
+            path = f"{self._create_pattern(path)}{suffix}"
+
+        return f"./{path}"
 
     @staticmethod
     def _escape(character: str) -> str:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
@@ -76,7 +77,8 @@ class Gersemi(Tool):
             The files, relative to the repository root.
 
         Raises:
-            Error: If gersemi fails, such as for an invalid configuration file.
+            Error: If gersemi fails, such as for an invalid configuration file of one
+                of the files.
         """
         found_paths: dict[Path, None] = {}
 
@@ -97,14 +99,27 @@ class Gersemi(Tool):
                 dict.fromkeys(path for path in explicit_files if path in all_paths)
             )
 
-        return list(filter(repository.contains, found_paths))
+        filepaths = list(filter(repository.contains, found_paths))
+        self._validate_configuration(filepaths, repository, options)
+        return filepaths
 
     def _search(
         self, directories: list[str], repository: Repository, options: Options
     ) -> list[Path]:
-        # Lists the files each configuration applies to as comments.
+        # Lists the files each configuration applies to as comments. The search also
+        # goes through submodules, so an empty configuration file keeps it from reading
+        # theirs, which could be invalid.
         process = self._run(
-            ["--print-config", "verbose", "--", *directories], repository.root, options
+            [
+                "--config",
+                os.devnull,
+                "--print-config",
+                "verbose",
+                "--",
+                *directories,
+            ],
+            repository.root,
+            options,
         )
 
         if process.exit_status != 0:
@@ -114,6 +129,40 @@ class Gersemi(Tool):
             Path(path).relative_to(repository.root)
             for path in re.findall(r"^## - (.+)$", process.stdout, re.MULTILINE)
         ]
+
+    def _validate_configuration(
+        self, filepaths: list[Path], repository: Repository, options: Options
+    ) -> None:
+        """Check the configuration files that apply to the files.
+
+        When formatting, the exit status for an invalid one is the same as for findings.
+
+        Args:
+            filepaths: The files, relative to the repository root.
+            repository: The repository.
+            options: The options.
+
+        Raises:
+            Error: If a configuration file is invalid or one of its extensions cannot be
+                loaded.
+        """
+        for process in self._run_on_files(
+            ["--print-config", "verbose"], filepaths, repository, options
+        ):
+            if process.exit_status != 0:
+                raise Error(process.output.strip())
+
+            # Only listed as a comment here, although formatting fails.
+            extension_errors = re.findall(
+                r"^## - \[.+\] error:\n((?:##   .*\n)+)", process.stdout, re.MULTILINE
+            )
+
+            if extension_errors:
+                raise Error(
+                    re.sub(
+                        r"^##   ", "", "".join(extension_errors), flags=re.MULTILINE
+                    ).strip()
+                )
 
     def _create_result(self, process: ToolProcess) -> Result:
         if process.exit_status == 0:

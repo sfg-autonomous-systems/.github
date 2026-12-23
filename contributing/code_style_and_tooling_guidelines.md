@@ -130,3 +130,5 @@ To exclude files, such as vendored or generated code, use the mechanism of each 
 - `shellcheck` skips zsh scripts, as it does not support them.
 - `clang-format`, `shellcheck` and `shfmt` skip files that git ignores.
 - `gersemi` does not warn about commands it does not know.
+
+Outside of a git repository, such as in a workspace directory with several repositories, the current directory counts as the root. The repositories in it are then not skipped, and neither are the files they ignore, unless a tool applies `.gitignore` itself. Run `check` and `fix` inside a repository, or pass the paths of the repositories.

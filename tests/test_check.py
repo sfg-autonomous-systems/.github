@@ -118,6 +118,18 @@ class CheckTest(ToolsTestCase):
                 else:
                     filepath.write_text(original)
 
+    def test_missing_extension_of_gersemi_fails_only_gersemi(self) -> None:
+        """The error names the extension, and the other tools still run."""
+        self.write_samples(has_findings=False)
+        self.write_file(".gersemirc", "extensions: [missing]\n")
+
+        for command in ("check", "fix"):
+            with self.subTest(command=command):
+                statuses, output = self.run_tools(command, expected_status=2)
+                self.assertEqual(statuses.pop("gersemi"), "failed")
+                self.assertEqual(set(statuses.values()), {"passed"})
+                self.assertIn("Missing extension missing", output)
+
     def test_missing_configuration_file_fails_if_its_language_is_used(self) -> None:
         """A missing file is an error, unless there are no files of its language."""
         self.write_samples(has_findings=False)
@@ -416,6 +428,30 @@ class PathsTest(ToolsTestCase):
         self.write_samples_to("", "a/mod/", "ignored/")
         self.assert_checked(expected=["", "a/mod/"])
 
+    def test_configuration_of_gersemi_in_submodule_is_ignored(self) -> None:
+        """An invalid one there does not affect the files of the repository."""
+        self.add_submodule()
+        path, content, clean_content = SAMPLES["gersemi"]
+
+        for configuration in (
+            "indent: invalid\n",
+            "definitions: [missing.cmake]\n",
+            "extensions: [missing]\n",
+        ):
+            self.write_file("mod/.gersemirc", configuration)
+
+            for args in ([], [path]):
+                with self.subTest(configuration=configuration, args=args):
+                    self.write_file(path, content)
+                    statuses, _ = self.run_tools(
+                        "check", "--skip", "dprint", *args, expected_status=1
+                    )
+                    self.assertEqual(statuses["gersemi"], "findings")
+
+                    statuses, _ = self.run_tools("fix", "--skip", "dprint", *args)
+                    self.assertEqual(statuses["gersemi"], "fixed")
+                    self.assertEqual((self.directory / path).read_text(), clean_content)
+
     def test_path_in_submodule_uses_the_submodule(self) -> None:
         """A path in a submodule is checked with the configuration of the submodule."""
         self.add_submodule()
@@ -499,6 +535,24 @@ class PathsTest(ToolsTestCase):
         statuses, _ = self.run_tools("check", name, expected_status=1)
         self.assertEqual(statuses.pop("actionlint"), "no files")
         self.assertEqual(set(statuses.values()), {"findings"})
+
+    def test_wildcards_in_passed_paths_match_only_themselves(self) -> None:
+        """Passed paths are not patterns, which would match other files or none."""
+        content = SAMPLES["dprint"][1]
+
+        for path in ("a?/b/c.json", "ab/c.json", "c*.json", "cx.json"):
+            self.write_file(path, content)
+
+        for args, expected, other in (
+            (["a?"], "a?/b/c.json", "ab/c.json"),
+            (["a?/b/c.json"], "a?/b/c.json", "ab/c.json"),
+            (["c*.json"], "c*.json", "cx.json"),
+        ):
+            with self.subTest(args=args):
+                statuses, output = self.run_tools("check", *args, expected_status=1)
+                self.assertEqual(statuses["dprint"], "findings")
+                self.assertIn(expected, output)
+                self.assertNotIn(other, output)
 
     def test_exclusions_do_not_match_similar_paths(self) -> None:
         """Special characters in an excluded path only match themselves."""
