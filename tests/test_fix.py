@@ -79,6 +79,19 @@ class FixTest(ToolsTestCase):
                         (self.directory / directory / path).read_text(), clean_content
                     )
 
+    def test_output_file_of_ruff_is_ignored(self) -> None:
+        """Fixes are noticed, and no file is written to the repository."""
+        path, content, clean_content = SAMPLES["ruff check"]
+        self.write_file(path, content)
+
+        with mock.patch.dict(os.environ, {"RUFF_OUTPUT_FILE": "output.txt"}):
+            statuses, output = self.run_tools("fix")
+
+        self.assertEqual(statuses["ruff check"], "fixed")
+        self.assertIn(path, output)
+        self.assertEqual((self.directory / path).read_text(), clean_content)
+        self.assertFalse((self.directory / "output.txt").exists())
+
     def test_second_fix_changes_nothing(self) -> None:
         """After fixing everything, every tool passes."""
         for command, (path, content, _) in SAMPLES.items():

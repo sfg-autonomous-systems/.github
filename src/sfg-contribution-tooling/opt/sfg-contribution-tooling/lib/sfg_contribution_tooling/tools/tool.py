@@ -106,11 +106,18 @@ class Tool(abc.ABC):
         Raises:
             Error: If the tool cannot be run.
         """
-        color_variables = ("NO_COLOR", "FORCE_COLOR", "CLICOLOR", "CLICOLOR_FORCE")
+        removed_variables = (
+            "NO_COLOR",
+            "FORCE_COLOR",
+            "CLICOLOR",
+            "CLICOLOR_FORCE",
+            # Makes ruff write its output to a file, even into the repository.
+            "RUFF_OUTPUT_FILE",
+        )
         environment = {
             name: value
             for name, value in os.environ.items()
-            if name not in color_variables
+            if name not in removed_variables
         }
         # The output is captured, so the tools cannot see whether it ends up in a
         # terminal.

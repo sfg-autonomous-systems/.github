@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
 from pathlib import Path
@@ -151,7 +152,19 @@ class Ruff(PythonTool):
             ):
                 return Result(Status.Fixed, process.output, names_changed_files)
 
-            return self._pass(process)
+            # With '--diff', the formatter prints its summary to stderr, where it would
+            # count as a warning.
+            return self._pass(
+                dataclasses.replace(
+                    process,
+                    stderr=re.sub(
+                        r"^\d+ files? already formatted\n",
+                        "",
+                        process.stderr,
+                        flags=re.MULTILINE,
+                    ),
+                )
+            )
 
         if process.exit_status == 1 or self._has_only_syntax_errors(process):
             return Result(Status.Findings, process.output, names_changed_files)

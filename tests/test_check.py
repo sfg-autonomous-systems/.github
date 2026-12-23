@@ -25,14 +25,16 @@ class CheckTest(ToolsTestCase):
     def test_clean_repository_prints_only_the_summary(self) -> None:
         """Without findings, every command passes and only the summary is printed."""
         self.write_samples(has_findings=False)
-        result = self.run_cli("check")
 
-        self.assertEqual(
-            result.stdout,
-            "== Summary ==\n"
-            + "".join(f"{command:<16}passed\n" for command in SAMPLES),
-        )
-        self.assertEqual(result.stderr, "")
+        for args in ([], ["--diff"]):
+            with self.subTest(args=args):
+                result = self.run_cli("check", *args)
+                self.assertEqual(
+                    result.stdout,
+                    "== Summary ==\n"
+                    + "".join(f"{command:<16}passed\n" for command in SAMPLES),
+                )
+                self.assertEqual(result.stderr, "")
 
     def test_each_tool_reports_findings_without_changing_files(self) -> None:
         """Every command has findings, and no file is changed or created."""
@@ -197,6 +199,18 @@ class CheckTest(ToolsTestCase):
 
             self.write_file(path, clean_content)
 
+    def test_output_file_of_ruff_is_ignored(self) -> None:
+        """Findings are shown instead of written to a file in the repository."""
+        self.write_file(*SAMPLES["ruff check"][:2])
+        files = self.hash_files()
+
+        with mock.patch.dict(os.environ, {"RUFF_OUTPUT_FILE": "output.txt"}):
+            statuses, output = self.run_tools("check", expected_status=1)
+
+        self.assertEqual(statuses["ruff check"], "findings")
+        self.assertIn("== ruff check ==\nF401", output)
+        self.assertEqual(self.hash_files(), files)
+
     def test_diff_is_left_out_if_nothing_can_be_fixed(self) -> None:
         """Only the findings are shown, without a message about unsafe fixes."""
         self.write_file(
@@ -265,6 +279,17 @@ class CheckTest(ToolsTestCase):
 
         self.assertEqual(statuses["rumdl"], "passed")
         self.assertRegex(output, r"(?s)== rumdl ==\n.*Unknown option for rule MD013")
+
+    def test_warnings_of_ruff_are_shown_with_a_diff(self) -> None:
+        """Only the summary of the formatter is left out, not a warning next to it."""
+        self.write_file("a.py", SAMPLES["ruff format"][2])
+        config = self.directory / "ruff.toml"
+        config.write_text('ignore = ["E501"]\n' + config.read_text())
+        statuses, output = self.run_tools("check", "--diff", "--scope", "format")
+
+        self.assertEqual(statuses["ruff format"], "passed")
+        self.assertIn("== ruff format ==\nwarning: ", output)
+        self.assertNotIn("already formatted", output)
 
     def test_commands_of_packages_are_not_reported(self) -> None:
         """Gersemi does not warn about commands it does not know, such as of ament."""
