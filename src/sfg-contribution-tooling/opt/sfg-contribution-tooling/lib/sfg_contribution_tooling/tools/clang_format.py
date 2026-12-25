@@ -93,7 +93,9 @@ class ClangFormat(Tool):
         if process.exit_status != 0:
             return self.Result(self.Status.Failed, process.output)
 
-        content = files.read_bytes(repository.root / filename).decode(errors="replace")
+        content = files.read_bytes(repository.root / filename).decode(
+            errors="surrogateescape"
+        )
         lines = [
             line if line.endswith("\n") else f"{line}\n\\ No newline at end of file\n"
             for line in difflib.unified_diff(

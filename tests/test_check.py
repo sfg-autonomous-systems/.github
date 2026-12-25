@@ -566,6 +566,24 @@ class PathsTest(ToolsTestCase):
                 self.assertIn(expected, output)
                 self.assertNotIn(other, output)
 
+    def test_names_that_are_not_valid_unicode_are_not_skipped(self) -> None:
+        """The tools that support such names check the files."""
+        for command in ("gersemi", "clang-format", "shellcheck", "shfmt"):
+            path, content, _ = SAMPLES[command]
+            self.write_file(f"\udcff/\udcff_{path}", content)
+
+        # Its sample is only recognized by its whole name.
+        self.write_file("\udcff/a.cmake", SAMPLES["gersemi"][1])
+
+        for args in ([], ["--diff"]):
+            statuses, _ = self.run_tools(
+                "check", *args, "--skip", "dprint", expected_status=1
+            )
+
+            for command in ("gersemi", "clang-format", "shellcheck", "shfmt"):
+                with self.subTest(command=command, args=args):
+                    self.assertEqual(statuses[command], "findings")
+
     def test_exclusions_do_not_match_similar_paths(self) -> None:
         """Special characters in an excluded path only match themselves."""
         name = "!a [b]{c}*?^'\"#$~+d"

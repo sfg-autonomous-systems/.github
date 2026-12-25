@@ -405,11 +405,12 @@ class Tool(abc.ABC):
         except OSError as error:
             raise Error(f"{self.binary}: {files.describe_error(error)}") from None
 
-        # Not decoded by 'subprocess', which would also convert the line endings.
+        # Not decoded by 'subprocess', which would also convert the line endings. Keeps
+        # invalid bytes, as the names of files can contain them.
         return self.Process(
             result.returncode,
-            result.stdout.decode(errors="replace"),
-            result.stderr.decode(errors="replace"),
+            result.stdout.decode(errors="surrogateescape"),
+            result.stderr.decode(errors="surrogateescape"),
         )
 
     def _run_search(
