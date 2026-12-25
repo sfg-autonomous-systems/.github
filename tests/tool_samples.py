@@ -53,7 +53,7 @@ GITHUB_OUTPUT_FORMAT = {
 
 
 class ToolsTestCase(CliTestCase):
-    """Runs 'check' and 'fix' in a git repository with the shipped configuration."""
+    """Runs the check command in a git repository with the shipped configuration."""
 
     def setUp(self) -> None:
         super().setUp()

@@ -18,7 +18,7 @@ from tests.tool_samples import (
     ToolsTestCase,
 )
 
-FIX_HINT = f"Run '{PROGRAM_NAME} fix' to apply any available fixes."
+FIX_HINT = f"Run '{PROGRAM_NAME} check --fix' to apply any available fixes."
 
 
 class CheckTest(ToolsTestCase):
@@ -123,9 +123,9 @@ class CheckTest(ToolsTestCase):
         self.write_samples(has_findings=False)
         self.write_file(".gersemirc", "extensions: [missing]\n")
 
-        for command in ("check", "fix"):
-            with self.subTest(command=command):
-                statuses, output = self.run_tools(command, expected_status=2)
+        for args in ([], ["--fix"]):
+            with self.subTest(args=args):
+                statuses, output = self.run_tools("check", *args, expected_status=2)
                 self.assertEqual(statuses.pop("gersemi"), "failed")
                 self.assertEqual(set(statuses.values()), {"passed"})
                 self.assertIn("Missing extension missing", output)
@@ -309,13 +309,18 @@ class CheckTest(ToolsTestCase):
         output = self.run_cli("check", expected_status=1).stdout
         self.assertNotIn("Warning", output)
 
-        self.assertNotIn("Warning", self.run_cli("fix").stdout)
+        self.assertNotIn("Warning", self.run_cli("check", "--fix").stdout)
         self.assertEqual(self.run_tools("check")[1], "")
 
     def test_missing_path_is_a_failure(self) -> None:
         """A path that does not exist has status 2, as status 1 stands for findings."""
         result = self.run_cli("check", "missing", expected_status=2)
         self.assertIn("missing: no such file or directory", result.stderr)
+
+    def test_fix_and_diff_exclude_each_other(self) -> None:
+        """A fix changes the files, so there is nothing left to show."""
+        result = self.run_cli("check", "--fix", "--diff", expected_status=2)
+        self.assertIn("not allowed with argument", result.stderr)
 
     def test_pyflakes_of_the_machine_is_not_used(self) -> None:
         """The findings of actionlint do not depend on the programs in 'PATH'."""
@@ -361,10 +366,11 @@ class CheckTest(ToolsTestCase):
             "import sys\n"
             "from unittest import mock\n"
             f"sys.path.insert(0, {str(INSTALL_PREFIX / 'lib')!r})\n"
-            "from sfg_contribution_tooling import __main__, tool_runner\n"
+            "from sfg_contribution_tooling import __main__\n"
+            "from sfg_contribution_tooling.commands import check_command\n"
             "sys.argv = ['', 'check']\n"
             "with mock.patch.object(\n"
-            "    tool_runner.ToolRunner, 'run', side_effect=ValueError('Test')\n"
+            "    check_command.CheckCommand, 'run', side_effect=ValueError('Test')\n"
             "):\n"
             "    sys.exit(__main__.main())\n"
         )
@@ -448,7 +454,9 @@ class PathsTest(ToolsTestCase):
                     )
                     self.assertEqual(statuses["gersemi"], "findings")
 
-                    statuses, _ = self.run_tools("fix", "--skip", "dprint", *args)
+                    statuses, _ = self.run_tools(
+                        "check", "--fix", "--skip", "dprint", *args
+                    )
                     self.assertEqual(statuses["gersemi"], "fixed")
                     self.assertEqual((self.directory / path).read_text(), clean_content)
 
@@ -517,24 +525,28 @@ class PathsTest(ToolsTestCase):
         statuses, _ = self.run_tools("check", expected_status=1)
         self.assertEqual(statuses["rumdl"], "no files")
 
-    def test_directories_are_searched_recursively_unless_disabled(self) -> None:
-        """Without recursion, only passed paths in subdirectories are checked."""
+    def test_directories_are_searched_recursively(self) -> None:
+        """The files in all subdirectories of a passed directory are checked."""
         self.write_samples_to("", "a/", "a/b/")
         self.assert_checked(expected=["", "a/", "a/b/"])
         self.assert_checked("a", expected=["a/", "a/b/"])
-        self.assert_checked("--no-recursive", expected=[""])
-        self.assert_checked("--no-recursive", "a", expected=["a/"])
-        self.assert_checked("--no-recursive", ".", "a/b", expected=["", "a/b/"])
 
     def test_special_characters_in_paths(self) -> None:
         """Characters with a meaning in patterns can be in excluded and passed paths."""
         name = "!a [b]{c},d+e"
         self.write_samples_to(f"{name}/")
-        self.assert_checked("--no-recursive", expected=[])
 
         statuses, _ = self.run_tools("check", name, expected_status=1)
         self.assertEqual(statuses.pop("actionlint"), "no files")
         self.assertEqual(set(statuses.values()), {"findings"})
+
+        # Another repository is left out like a submodule. If ruff did not exclude it,
+        # it would fail because of the invalid configuration file.
+        self.write_file(f"{name}/ruff.toml", "invalid")
+        self.run_git("init", "--quiet", directory=name)
+        self.run_git("add", ".", directory=name)
+        self.run_git("commit", "--quiet", "--message", "Test", directory=name)
+        self.assert_checked(expected=[])
 
     def test_wildcards_in_passed_paths_match_only_themselves(self) -> None:
         """Passed paths are not patterns, which would match other files or none."""
@@ -559,7 +571,9 @@ class PathsTest(ToolsTestCase):
         name = "!a [b]{c}*?^'\"#$~+d"
         similar_name = re.sub(r"\W", "_", name)
         self.write_samples_to(f"{name}/", f"{similar_name}/")
-        # Another repository is left out like a submodule.
+        # Another repository is left out like a submodule. If ruff did not exclude it,
+        # it would fail because of the invalid configuration file.
+        self.write_file(f"{name}/ruff.toml", "invalid")
         self.run_git("init", "--quiet", directory=name)
         self.run_git("add", ".", directory=name)
         self.run_git("commit", "--quiet", "--message", "Test", directory=name)
@@ -569,22 +583,6 @@ class PathsTest(ToolsTestCase):
         self.assertEqual(set(statuses.values()), {"findings"})
         self.assertIn(similar_name, output)
         self.assertNotIn(name, output)
-
-    def test_many_paths_can_be_excluded(self) -> None:
-        """The exclusions of rumdl fit into one argument, which has a size limit."""
-        content = SAMPLES["rumdl"][1]
-
-        for index in range(3000):
-            self.write_file(f"top/other_file_{index:04}.md", content)
-            self.write_file(f"top/other_file_with_a_long_name_{index:04}.txt", "")
-
-        self.write_file("top/k/README.md", content)
-        statuses, output = self.run_tools(
-            "check", "--no-recursive", ".", "top/k", expected_status=1
-        )
-        self.assertEqual(statuses["rumdl"], "findings")
-        self.assertIn("top/k/README.md", output)
-        self.assertNotIn("other_file", output)
 
     def test_passed_files_are_checked_only_by_the_tools_of_their_language(self) -> None:
         """Every sample can be passed at once, as by a pre-commit hook."""
@@ -598,14 +596,23 @@ class PathsTest(ToolsTestCase):
             expected=[""],
         )
 
-    def test_passed_python_script_without_suffix_is_checked(self) -> None:
-        """A script is recognized by its shebang, but only if it is passed."""
-        self.write_file("script", "#!/usr/bin/env python3\nx = [1,2]\n")
-        self.run_cli("check")
-        statuses, _ = self.run_tools("check", "script", expected_status=1)
-        self.assertEqual(statuses["ruff format"], "findings")
+    def test_python_scripts_without_suffix_are_checked(self) -> None:
+        """They are found by their shebang, in directories and if they are passed."""
+        self.write_file(
+            "bin/script", '#!/usr/bin/env python3\nx: int = "a"\ny = [1,2]\n'
+        )
+        self.write_file("bin/other", SAMPLES["shfmt"][2])
 
-    def test_code_blocks_in_markdown_are_checked_if_passed(self) -> None:
+        for args in ([], ["bin"], ["bin/script", "bin/other"]):
+            with self.subTest(args=args):
+                statuses, output = self.run_tools("check", *args, expected_status=1)
+
+                for command in ("ruff check", "ruff format", "ty"):
+                    self.assertEqual(statuses[command], "findings")
+
+                self.assertNotIn("bin/other", output)
+
+    def test_code_blocks_in_markdown_are_checked(self) -> None:
         """Ruff formats Python in Markdown, whether or not the file is passed."""
         self.write_file("README.md", "# Title\n\n```python\nx = [1,2]\n```\n")
 
@@ -613,6 +620,129 @@ class PathsTest(ToolsTestCase):
             statuses, _ = self.run_tools("check", *args, expected_status=1)
             self.assertEqual(statuses["ruff format"], "findings")
             self.assertEqual(statuses["ty"], "no files")
+
+        # The repository is not in Python only because of it.
+        (self.directory / "ruff.toml").unlink()
+        statuses, _ = self.run_tools("check")
+        self.assertEqual(statuses["ruff format"], "no files")
+
+    def test_include_settings_apply_to_directories_and_passed_files(self) -> None:
+        """They add files of other types and leave out those that do not match."""
+        for name, section, commands, include, content in (
+            (
+                "ruff.toml",
+                "[lint]",
+                ("ruff check", "ruff format"),
+                'include = ["a/*.py", "*.txt"]\n[lint]',
+                "import os\nx = [1,2]\n",
+            ),
+            (
+                ".rumdl.toml",
+                "[global]",
+                ("rumdl",),
+                '[global]\ninclude = ["a/*.md", "*.txt"]',
+                SAMPLES["rumdl"][1],
+            ),
+            (
+                "ty.toml",
+                "[rules]",
+                ("ty",),
+                '[src]\ninclude = ["a"]\n[rules]',
+                SAMPLES["ty"][1],
+            ),
+        ):
+            suffix = ".md" if name == ".rumdl.toml" else ".py"
+            paths = [f"a/file{suffix}", f"b/file{suffix}", "b/file.txt"]
+            included_paths = paths[:1] if name == "ty.toml" else paths[::2]
+            config = self.directory / name
+            original = config.read_text()
+            config.write_text(original.replace(section, include, 1))
+
+            for path in paths:
+                self.write_file(path, content)
+
+            for args in ([], ["a", "b"], paths):
+                statuses, output = self.run_tools("check", *args, expected_status=1)
+
+                for command in commands:
+                    with self.subTest(command=command, args=args):
+                        self.assertEqual(statuses[command], "findings")
+                        section_output = output.partition(f"== {command} ==\n")[
+                            2
+                        ].partition("\n== ")[0]
+                        self.assertEqual(
+                            [path for path in paths if path in section_output],
+                            included_paths,
+                        )
+
+            # Nothing is left if only files that do not match are passed.
+            statuses, _ = self.run_tools(
+                "check", "--skip", "dprint", paths[1], expected_status=0
+            )
+
+            for command in commands:
+                self.assertEqual(statuses[command], "no files")
+
+            config.write_text(original)
+
+            for path in paths:
+                (self.directory / path).unlink()
+
+    def test_passed_files_that_git_ignores_are_skipped(self) -> None:
+        """Neither ignored files nor directories are checked, even if passed."""
+        self.write_file(".gitignore", "ignored\n")
+        self.write_samples_to("ignored/")
+        paths = [
+            f"ignored/{path}"
+            for command, (path, _, _) in SAMPLES.items()
+            if command != "actionlint"
+        ]
+
+        for args in (["ignored"], paths):
+            with self.subTest(args=args):
+                statuses, output = self.run_tools("check", *args)
+                self.assertEqual(set(statuses.values()), {"no files"})
+                self.assertEqual(output, "")
+
+    def test_ignored_files_that_are_committed_are_checked(self) -> None:
+        """Git tracks them, so only tools that search the files themselves skip them."""
+        self.write_file(".gitignore", "ignored\n")
+        self.write_samples_to("ignored/")
+        self.run_git("add", "--force", "ignored")
+
+        for args in ([], ["ignored"]):
+            statuses, _ = self.run_tools("check", *args, expected_status=1)
+
+            for command in ("ty", "dprint", "clang-format", "shellcheck", "shfmt"):
+                with self.subTest(command=command, args=args):
+                    self.assertEqual(statuses[command], "findings")
+
+    def test_ignore_file_of_gersemi_applies_to_passed_directories(self) -> None:
+        """The one in the root applies, even if only a directory below it is passed."""
+        path, content, _ = SAMPLES["gersemi"]
+        self.write_file(".ignore", "a/ignored\n")
+        self.write_file(f"a/{path}", content)
+        self.write_file(f"a/ignored/{path}", content)
+
+        for args in ([], ["a"]):
+            with self.subTest(args=args):
+                statuses, output = self.run_tools("check", *args, expected_status=1)
+                self.assertEqual(statuses["gersemi"], "findings")
+                self.assertNotIn("ignored", output)
+
+        statuses, _ = self.run_tools("check", "a/ignored")
+        self.assertEqual(statuses["gersemi"], "no files")
+
+    def test_gersemi_only_checks_hidden_directories_if_passed(self) -> None:
+        """Its search leaves them out, unless it starts in one."""
+        path, content, _ = SAMPLES["gersemi"]
+        self.write_file(f".hidden/a/{path}", content)
+        self.assertEqual(self.run_tools("check")[0]["gersemi"], "no files")
+
+        for args in ([".hidden"], [".hidden/a"], [".", ".hidden"]):
+            with self.subTest(args=args):
+                statuses, _ = self.run_tools("check", *args, expected_status=1)
+                self.assertEqual(statuses["gersemi"], "findings")
 
     def test_exclusions_apply_to_passed_files(self) -> None:
         """The exclusions of each tool also apply to files passed by a hook."""
@@ -649,7 +779,6 @@ class PathsTest(ToolsTestCase):
         self.write_samples_to("", "a/", "a/b/")
         self.assert_checked(expected=["", "a/", "a/b/"])
         self.assert_checked("a", expected=["a/", "a/b/"])
-        self.assert_checked("--no-recursive", "a", expected=["a/"])
 
     def test_variables_of_a_git_hook_are_ignored(self) -> None:
         """The variables git sets for a hook do not redirect the search for files."""

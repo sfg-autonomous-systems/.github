@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
 @dataclass
 class Repository:
-    """The part of a repository that 'check' or 'fix' runs on.
+    """The part of a repository that the check command runs on.
 
     A directory that is not in a git repository counts as one without submodules and
     ignored files.
@@ -24,20 +24,19 @@ class Repository:
 
     root: Path
     # The passed directories and files, relative to the root.
-    directories: list[Path]
-    explicit_files: list[Path]
-    is_recursive: bool
-    # The files in the passed paths, relative to the root and without symlinks, those
-    # that git ignores and those of submodules.
+    directories: list[Path] = field(default_factory=list)
+    explicit_files: list[Path] = field(default_factory=list)
+    # The files in the passed paths, relative to the root. Leaves out symlinks, files
+    # that git ignores, and files in submodules.
     files: list[Path] = field(default_factory=list)
-    # The absolute paths that tools searching directories themselves have to leave out.
+    # The absolute paths of the submodules and other repositories in this one.
     excluded_paths: list[Path] = field(default_factory=list)
-    # The absolute paths of the symlinks in the passed directories, which some of those
-    # tools follow.
-    symlinks: list[Path] = field(default_factory=list)
 
     # Set by git when it runs a hook, where they would redirect every git command to the
-    # repository of the hook.
+    # repository of the hook. For example, 'git commit' sets
+    # 'GIT_INDEX_FILE=.git/index' for a pre-commit hook, so git fails in a submodule,
+    # where '.git' is a file. In a linked worktree, it also sets 'GIT_DIR', so a passed
+    # subdirectory is taken for the root of the repository.
     _GIT_VARIABLES: ClassVar[tuple[str, ...]] = (
         "GIT_COMMON_DIR",
         "GIT_DIR",
@@ -48,7 +47,7 @@ class Repository:
     )
 
     @classmethod
-    def find_all(cls, paths: list[Path], *, is_recursive: bool) -> list[Repository]:
+    def find_all(cls, paths: list[Path]) -> list[Repository]:
         """Find the repositories the paths are in.
 
         A path in a submodule belongs to the submodule, as it is a repository of its
@@ -56,7 +55,6 @@ class Repository:
 
         Args:
             paths: The passed files and directories.
-            is_recursive: Whether to search the directories recursively.
 
         Returns:
             The repositories, in the order of the paths.
@@ -89,9 +87,7 @@ class Repository:
             else:
                 root = directory
 
-            repository = repositories.setdefault(
-                root, cls(root, [], [], is_recursive=is_recursive)
-            )
+            repository = repositories.setdefault(root, cls(root))
             passed_paths = (
                 repository.directories if is_directory else repository.explicit_files
             )
@@ -106,61 +102,32 @@ class Repository:
             else:
                 repository._find_files_without_git()
 
-            if not is_recursive:
-                repository._exclude_subdirectories()
-
         return list(repositories.values())
 
-    def contains(self, path: Path) -> bool:
-        """Check whether a file found in a passed directory belongs to the run.
-
-        Args:
-            path: The file, relative to the root.
-
-        Returns:
-            Whether the file is neither a symlink, nor excluded, nor in a subdirectory
-            if the directories are not searched recursively.
-        """
-        absolute_path = self.root / path
-
-        return (
-            (
-                self.is_recursive
-                or path in self.explicit_files
-                or path.parent in self.directories
-            )
-            # The target of the link is checked itself if it is in the repository, and
-            # tools that write a new file would replace the link.
-            and not absolute_path.is_symlink()
-            and absolute_path.is_file()
-            and not any(
-                absolute_path.is_relative_to(excluded_path)
-                for excluded_path in self.excluded_paths
-            )
-        )
-
     def _find_files_with_git(self) -> None:
-        paths = [str(path) for path in (*self.directories, *self.explicit_files)]
-        staged_entries = self._list_with_git(["--stage"], paths)
+        # Not limited to the passed paths, as some tools always search the whole
+        # repository, so they need all excluded paths.
+        staged_entries = self._list_with_git("--stage")
         # Lists another repository that is not a submodule as a directory. Its files do
         # not belong to this repository either.
-        found_paths = self._list_with_git(
-            ["--cached", "--others", "--exclude-standard"], paths
-        )
-        self.excluded_paths = [
-            self.root / path
-            for path in dict.fromkeys(
-                [
-                    *(
-                        entry.partition("\t")[2]
-                        for entry in staged_entries
-                        if entry.startswith("160000 ")
-                    ),
-                    *(path for path in found_paths if path.endswith("/")),
-                ]
-            )
+        found_paths = self._list_with_git("--cached", "--others", "--exclude-standard")
+        excluded_paths = [
+            *(
+                entry.partition("\t")[2]
+                for entry in staged_entries
+                if entry.startswith("160000 ")
+            ),
+            *(path for path in found_paths if path.endswith("/")),
         ]
-        self._add_files(map(Path, found_paths))
+        self.excluded_paths = [
+            self.root / path for path in dict.fromkeys(excluded_paths)
+        ]
+        self._add_files(
+            path
+            for path in map(Path, found_paths)
+            if path in self.explicit_files
+            or any(path.is_relative_to(directory) for directory in self.directories)
+        )
 
     def _find_files_without_git(self) -> None:
         found_paths = list(self.explicit_files)
@@ -175,43 +142,20 @@ class Repository:
                     for name in sorted(names)
                 ]
 
-                if not self.is_recursive:
-                    break
-
         self._add_files(found_paths)
 
     def _add_files(self, found_paths: Iterable[Path]) -> None:
         # Git lists a file with merge conflicts several times.
         for path in dict.fromkeys(found_paths):
-            if self.contains(path):
+            absolute_path = self.root / path
+
+            # The target of a link is checked itself if it is in the repository, and
+            # tools that write a new file would replace the link.
+            if absolute_path.is_file() and not absolute_path.is_symlink():
                 self.files.append(path)
-            elif (self.root / path).is_symlink():
-                self.symlinks.append(self.root / path)
 
-    def _exclude_subdirectories(self) -> None:
-        """Exclude everything below the passed directories that is not passed itself."""
-        passed_paths = {
-            self.root / path for path in (*self.directories, *self.explicit_files)
-        }
-
-        def exclude_children(directory: Path, *, only_directories: bool) -> None:
-            for child in sorted(directory.iterdir()):
-                if child in passed_paths or (only_directories and not child.is_dir()):
-                    continue
-
-                if any(path.is_relative_to(child) for path in passed_paths):
-                    exclude_children(child, only_directories=False)
-                elif child not in self.excluded_paths:
-                    self.excluded_paths.append(child)
-
-        for directory in self.directories:
-            exclude_children(self.root / directory, only_directories=True)
-
-    def _list_with_git(self, options: list[str], paths: list[str]) -> list[str]:
-        result = self._run_git(
-            self.root,
-            ["--literal-pathspecs", "ls-files", "-z", *options, "--", *paths],
-        )
+    def _list_with_git(self, *options: str) -> list[str]:
+        result = self._run_git(self.root, ["ls-files", "-z", *options])
 
         if result.returncode != 0:
             raise Error(f"git failed: {os.fsdecode(result.stderr).strip()}")

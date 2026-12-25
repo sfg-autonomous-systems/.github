@@ -1,4 +1,4 @@
-"""Set up and check a repository for the SFG contribution guidelines."""
+"""Set up, check and fix repositories according to the SFG contribution guidelines."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from sfg_contribution_tooling import constants
 from sfg_contribution_tooling.commands.check_command import CheckCommand
 from sfg_contribution_tooling.commands.command import Command
 from sfg_contribution_tooling.commands.docs_command import DocsCommand
-from sfg_contribution_tooling.commands.fix_command import FixCommand
 from sfg_contribution_tooling.commands.init_command import InitCommand
 from sfg_contribution_tooling.commands.update_command import UpdateCommand
 from sfg_contribution_tooling.docs import Docs
@@ -36,9 +35,10 @@ def create_parser(commands: list[Command]) -> argparse.ArgumentParser:
 
 
 def discard_output() -> None:
-    """Discard all further output after the reader closed the pipe, such as 'head'.
+    """Discard all further output after the program reading it has exited.
 
-    Otherwise, Python fails again when it flushes the rest of the output on exit.
+    This happens if the output is piped into a program that stops early. Otherwise,
+    Python fails again when it flushes the rest of the output on exit.
     """
     null_device = os.open(os.devnull, os.O_WRONLY)
 
@@ -58,7 +58,6 @@ def main() -> int:
             InitCommand(language_setups),
             UpdateCommand(language_setups),
             CheckCommand(),
-            FixCommand(),
             DocsCommand(Docs(constants.DOCS_DIRECTORY)),
         ]
         args = create_parser(commands).parse_args()

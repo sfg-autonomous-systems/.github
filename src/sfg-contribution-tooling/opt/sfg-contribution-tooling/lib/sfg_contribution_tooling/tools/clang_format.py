@@ -3,121 +3,95 @@ from __future__ import annotations
 import difflib
 import io
 import re
-from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 from sfg_contribution_tooling import files
-from sfg_contribution_tooling.tools.result import Result
-from sfg_contribution_tooling.tools.scope import Scope
-from sfg_contribution_tooling.tools.status import Status
 from sfg_contribution_tooling.tools.tool import Tool
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from sfg_contribution_tooling.repository import Repository
-    from sfg_contribution_tooling.tools.options import Options
-    from sfg_contribution_tooling.tools.tool_process import ToolProcess
 
 
 class ClangFormat(Tool):
     """Formats C and C++."""
 
     name = "clang-format"
-    commands: ClassVar[dict[str, frozenset[Scope]]] = {name: frozenset({Scope.Format})}
+    commands: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
+        name: frozenset({Tool.Scope.Format})
+    }
     configuration_files = (".clang-format",)
 
     # The suffixes of C and C++ in VS Code, without those of preprocessed files and
     # templates.
-    _SUFFIXES: ClassVar[frozenset[str]] = frozenset(
-        {
-            ".c",
-            ".c++",
-            ".c++m",
-            ".cc",
-            ".ccm",
-            ".cpp",
-            ".cppm",
-            ".cxx",
-            ".cxxm",
-            ".h",
-            ".h++",
-            ".hh",
-            ".hpp",
-            ".hxx",
-            ".inl",
-            ".ipp",
-            ".ixx",
-            ".tpp",
-            ".txx",
-        }
+    _SUFFIXES = (
+        ".c",
+        ".c++",
+        ".c++m",
+        ".cc",
+        ".ccm",
+        ".cpp",
+        ".cppm",
+        ".cxx",
+        ".cxxm",
+        ".h",
+        ".h++",
+        ".hh",
+        ".hpp",
+        ".hxx",
+        ".inl",
+        ".ipp",
+        ".ixx",
+        ".tpp",
+        ".txx",
+    )
+    # Without '-Werror', it exits with status 0 despite findings and with 1 if it fails.
+    _STATUSES: ClassVar[dict[int, Tool.Status]] = {0: Tool.Status.Passed}
+    _FINDING_PATTERN: ClassVar[re.Pattern[str]] = re.compile(
+        r"^(.+?):\d+:\d+: warning: .*\[-Wclang-format-violations\]$", re.MULTILINE
     )
 
-    def has_files(self, repository: Repository) -> bool:
-        return bool(self._find_files(repository))
+    def check(
+        self,
+        command: str,
+        filepaths: list[Path],
+        repository: Repository,
+        options: Tool.Options,
+    ) -> Tool.Result:
+        result = super().check(command, filepaths, repository, options)
 
-    def check(self, command: str, repository: Repository, options: Options) -> Result:
-        # Without '-Werror', the status tells findings apart from failures.
-        return Result.combine(
-            self._create_check_result(process, repository, options)
-            for process in self._run_on_files(
-                ["--dry-run", *(["--color"] if options.has_colors else [])],
-                self._find_files(repository),
-                repository,
-                options,
-            )
-        )
-
-    def fix(self, command: str, repository: Repository, options: Options) -> Result:
-        filepaths = self._find_files(repository)
-        contents = self._read_contents(filepaths, repository)
-        result = Result.combine(
-            self._pass(process)
-            if process.exit_status == 0
-            else Result(Status.Failed, process.output)
-            for process in self._run_on_files(["-i"], filepaths, repository, options)
-        )
-        return self._add_changed_files(result, contents, repository)
-
-    @classmethod
-    def _find_files(cls, repository: Repository) -> list[Path]:
-        return [
-            filepath
-            for filepath in repository.files
-            if filepath.suffix.lower() in cls._SUFFIXES
-        ]
-
-    def _create_check_result(
-        self, process: ToolProcess, repository: Repository, options: Options
-    ) -> Result:
-        if process.exit_status != 0:
-            return Result(Status.Failed, process.output)
+        if not options.shows_diff or result.status is not self.Status.Findings:
+            return result
 
         # Taken from the output, as clang-format prints nothing for an ignored file, not
         # even when formatting it.
-        filenames = dict.fromkeys(
-            re.findall(
-                r"^(.+?):\d+:\d+: warning: .*\[-Wclang-format-violations\]$",
-                process.plain_stderr,
-                re.MULTILINE,
-            )
+        return self.Result.combine(
+            self._create_diff(filename, repository)
+            for filename in dict.fromkeys(self._FINDING_PATTERN.findall(result.output))
         )
 
-        if not filenames:
-            return self._pass(process)
+    def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
+        # The findings are only parsed if the changes are shown.
+        has_colors = options.has_colors and not options.shows_diff
+        return ["--dry-run", *(["--color"] if has_colors else [])]
 
-        if not options.shows_diff:
-            return Result(Status.Findings, process.output)
+    def _get_fix_args(self, command: str, options: Tool.Options) -> list[str]:
+        return ["-i"]
 
-        return Result.combine(
-            self._create_diff(filename, repository, options) for filename in filenames
-        )
+    def _get_status(self, process: Tool.Process) -> Tool.Status:
+        if process.exit_status == 0 and self._FINDING_PATTERN.search(
+            process.plain_stderr
+        ):
+            return self.Status.Findings
 
-    def _create_diff(
-        self, filename: str, repository: Repository, options: Options
-    ) -> Result:
-        process = self._run(["--", filename], repository.root, options)
+        return super()._get_status(process)
+
+    def _create_diff(self, filename: str, repository: Repository) -> Tool.Result:
+        process = self._run(["--", filename], repository.root)
 
         if process.exit_status != 0:
-            return Result(Status.Failed, process.output)
+            return self.Result(self.Status.Failed, process.output)
 
         content = files.read_bytes(repository.root / filename).decode(errors="replace")
         lines = [
@@ -129,7 +103,7 @@ class ClangFormat(Tool):
                 tofile=filename,
             )
         ]
-        return Result(Status.Findings, "".join(lines))
+        return self.Result(self.Status.Findings, "".join(lines))
 
     @staticmethod
     def _split_lines(text: str) -> list[str]:

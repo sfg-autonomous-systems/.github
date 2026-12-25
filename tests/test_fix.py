@@ -18,7 +18,7 @@ class FixTest(ToolsTestCase):
     def test_fixes_are_applied_and_other_findings_reported(self) -> None:
         """Files with fixes match the clean samples, and the others are unchanged."""
         self.write_samples(has_findings=True)
-        statuses, output = self.run_tools("fix", expected_status=1)
+        statuses, output = self.run_tools("check", "--fix", expected_status=1)
 
         for command, (path, content, clean_content) in SAMPLES.items():
             with self.subTest(command=command):
@@ -51,7 +51,9 @@ class FixTest(ToolsTestCase):
         ):
             self.write_file(path, content)
 
-        statuses, output = self.run_tools("fix", "--scope", "format", expected_status=1)
+        statuses, output = self.run_tools(
+            "check", "--fix", "--scope", "format", expected_status=1
+        )
         self.assertEqual(statuses["ruff format"], "findings")
         self.assertEqual(statuses["dprint"], "findings")
         self.assertIn("== ruff format ==\na/changed.py\nscript\n2 files", output)
@@ -60,10 +62,7 @@ class FixTest(ToolsTestCase):
 
     def test_output_format_does_not_change_the_result(self) -> None:
         """Changed files are noticed and named in a format that leaves them out."""
-        # Git ignores the directory, but the tools check it if it is passed.
-        self.write_file(".gitignore", "ignored\n")
-
-        for args, directory in (([], ""), (["ignored"], "ignored/")):
+        for args, directory in (([], ""), (["directory"], "directory/")):
             for command in ("ruff check", "ruff format", "rumdl"):
                 path, content, clean_content = SAMPLES[command]
                 self.write_file(f"{directory}{path}", content)
@@ -72,7 +71,7 @@ class FixTest(ToolsTestCase):
                     self.subTest(command=command, args=args),
                     mock.patch.dict(os.environ, GITHUB_OUTPUT_FORMAT),
                 ):
-                    statuses, output = self.run_tools("fix", *args)
+                    statuses, output = self.run_tools("check", "--fix", *args)
                     self.assertEqual(statuses[command], "fixed")
                     self.assertIn(f"== {command} ==\n{directory}{path}\n", output)
                     self.assertEqual(
@@ -85,7 +84,7 @@ class FixTest(ToolsTestCase):
         self.write_file(path, content)
 
         with mock.patch.dict(os.environ, {"RUFF_OUTPUT_FILE": "output.txt"}):
-            statuses, output = self.run_tools("fix")
+            statuses, output = self.run_tools("check", "--fix")
 
         self.assertEqual(statuses["ruff check"], "fixed")
         self.assertIn(path, output)
@@ -98,8 +97,8 @@ class FixTest(ToolsTestCase):
             if command not in REPORTING_COMMANDS:
                 self.write_file(path, content)
 
-        self.run_cli("fix")
-        statuses, output = self.run_tools("fix", "--skip", "actionlint")
+        self.run_cli("check", "--fix")
+        statuses, output = self.run_tools("check", "--fix", "--skip", "actionlint")
 
         self.assertEqual(output, "")
         self.assertEqual(statuses.pop("actionlint"), "skipped")
@@ -113,18 +112,18 @@ class FixTest(ToolsTestCase):
             "from __future__ import annotations\n\n\ndef f() -> None:\n    x = 1\n"
         )
         self.write_file("a.py", content)
-        self.run_cli("fix", "--scope", "lint", expected_status=1)
+        self.run_cli("check", "--fix", "--scope", "lint", expected_status=1)
         self.assertEqual((self.directory / "a.py").read_text(), content)
 
     def test_scope_selects_the_fixes(self) -> None:
         """Only the fixes of the chosen scope are applied."""
         content = "from __future__ import annotations\n\nimport os\n\nx = [1,2]\n"
         self.write_file("a.py", content)
-        self.run_cli("fix", "--scope", "format")
+        self.run_cli("check", "--fix", "--scope", "format")
         self.assertEqual(
             (self.directory / "a.py").read_text(), content.replace("1,2", "1, 2")
         )
-        self.run_cli("fix", "--scope", "lint")
+        self.run_cli("check", "--fix", "--scope", "lint")
         self.assertNotIn("import os", (self.directory / "a.py").read_text())
 
     def test_symlinks_are_kept(self) -> None:
@@ -132,7 +131,7 @@ class FixTest(ToolsTestCase):
         self.write_file("a.cpp", SAMPLES["clang-format"][1])
         link = self.directory / "link.cpp"
         link.symlink_to("a.cpp")
-        self.run_cli("fix")
+        self.run_cli("check", "--fix")
         self.assertTrue(link.is_symlink())
         self.assertEqual(link.read_text(), SAMPLES["clang-format"][2])
 
@@ -150,7 +149,7 @@ class FixTest(ToolsTestCase):
 
         for args in ([], ["a.py"]):
             with self.subTest(args=args):
-                self.run_cli("fix", *args)
+                self.run_cli("check", "--fix", *args)
                 self.assertEqual(
                     (self.directory / "mod" / "a.py").read_text(),
                     SAMPLES["ruff format"][1],
@@ -164,7 +163,7 @@ class FixTest(ToolsTestCase):
         for path in ("a\nb.sh", "a\rb.sh", "a\fb.sh"):
             self.write_file(path, SAMPLES["shfmt"][1])
 
-        statuses, output = self.run_tools("fix")
+        statuses, output = self.run_tools("check", "--fix")
         self.assertEqual(statuses["dprint"], "fixed")
         self.assertEqual(statuses["shellcheck"], "passed")
         self.assertEqual(statuses["shfmt"], "fixed")

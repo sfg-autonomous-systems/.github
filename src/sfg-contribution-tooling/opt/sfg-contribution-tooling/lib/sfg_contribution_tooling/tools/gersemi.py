@@ -6,72 +6,40 @@ from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 from sfg_contribution_tooling.errors import Error
-from sfg_contribution_tooling.tools.result import Result
-from sfg_contribution_tooling.tools.scope import Scope
-from sfg_contribution_tooling.tools.status import Status
 from sfg_contribution_tooling.tools.tool import Tool
 
 if TYPE_CHECKING:
     from sfg_contribution_tooling.repository import Repository
-    from sfg_contribution_tooling.tools.options import Options
-    from sfg_contribution_tooling.tools.tool_process import ToolProcess
 
 
 class Gersemi(Tool):
     """Formats CMake."""
 
     name = "gersemi"
-    commands: ClassVar[dict[str, frozenset[Scope]]] = {name: frozenset({Scope.Format})}
+    commands: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
+        name: frozenset({Tool.Scope.Format})
+    }
 
+    _SUFFIXES = (".cmake", ".cmake.in")
+    _FILENAMES = frozenset({"cmakelists.txt", "cmakelists.txt.in"})
+    # An invalid configuration file has status 1 as well, but finding the files already
+    # fails for it. Status 123 stands for a syntax error.
+    _STATUSES: ClassVar[dict[int, Tool.Status]] = {
+        **Tool._STATUSES,
+        123: Tool.Status.Findings,
+    }
     # Without definitions, it warns about every command of a package, such as those of
     # ament, even if nothing is left to format.
     _WARNING_ARGS: ClassVar[list[str]] = ["--no-warn-about-unknown-commands"]
 
-    def has_files(self, repository: Repository) -> bool:
-        return any(map(self._is_supported, repository.files))
-
-    def check(self, command: str, repository: Repository, options: Options) -> Result:
-        return Result.combine(
-            self._create_result(process)
-            for process in self._run_on_files(
-                [
-                    "--check",
-                    "--no-cache",
-                    *self._WARNING_ARGS,
-                    *(["--diff"] if options.shows_diff else []),
-                ],
-                self._find_files(repository, options),
-                repository,
-                options,
-            )
-        )
-
-    def fix(self, command: str, repository: Repository, options: Options) -> Result:
-        filepaths = self._find_files(repository, options)
-        contents = self._read_contents(filepaths, repository)
-        result = Result.combine(
-            self._create_result(process)
-            for process in self._run_on_files(
-                ["--in-place", *self._WARNING_ARGS], filepaths, repository, options
-            )
-        )
-        return self._add_changed_files(result, contents, repository)
-
-    @staticmethod
-    def _is_supported(filepath: Path) -> bool:
-        return filepath.name.removesuffix(".in") == "CMakeLists.txt" or (
-            filepath.name.removesuffix(".in").endswith(".cmake")
-        )
-
-    def _find_files(self, repository: Repository, options: Options) -> list[Path]:
+    def _list_files(self, repository: Repository) -> list[Path]:
         """Let gersemi find the files, so that it applies its ignore files.
 
-        It does not apply ignore files to passed files, so those are only formatted if
-        it finds them in the repository.
+        It only applies them when it searches a directory, and only below it. The search
+        therefore always starts in the repository root.
 
         Args:
             repository: The repository.
-            options: The options.
 
         Returns:
             The files, relative to the repository root.
@@ -80,58 +48,53 @@ class Gersemi(Tool):
             Error: If gersemi fails, such as for an invalid configuration file of one
                 of the files.
         """
-        found_paths: dict[Path, None] = {}
+        supported_files = super()._list_files(repository)
 
-        if repository.directories:
-            found_paths.update(
-                dict.fromkeys(
-                    self._search(
-                        list(map(str, repository.directories)), repository, options
-                    )
-                )
-            )
+        if not supported_files:
+            return []
 
-        explicit_files = list(filter(self._is_supported, repository.explicit_files))
-
-        if explicit_files:
-            all_paths = set(self._search(["."], repository, options))
-            found_paths.update(
-                dict.fromkeys(path for path in explicit_files if path in all_paths)
-            )
-
-        filepaths = list(filter(repository.contains, found_paths))
-        self._validate_configuration(filepaths, repository, options)
-        return filepaths
-
-    def _search(
-        self, directories: list[str], repository: Repository, options: Options
-    ) -> list[Path]:
+        # The search leaves out hidden directories unless they are passed.
+        hidden_directories = [
+            str(directory)
+            for directory in repository.directories
+            if any(part.startswith(".") for part in directory.parts)
+        ]
         # Lists the files each configuration applies to as comments. The search also
         # goes through submodules, so an empty configuration file keeps it from reading
         # theirs, which could be invalid.
-        process = self._run(
+        process = self._run_search(
             [
                 "--config",
                 os.devnull,
                 "--print-config",
                 "verbose",
                 "--",
-                *directories,
+                ".",
+                *hidden_directories,
             ],
-            repository.root,
-            options,
+            repository,
         )
-
-        if process.exit_status != 0:
-            raise Error(process.output.strip())
-
-        return [
+        found_files = {
             Path(path).relative_to(repository.root)
             for path in re.findall(r"^## - (.+)$", process.stdout, re.MULTILINE)
+        }
+        filepaths = [path for path in supported_files if path in found_files]
+        self._validate_configuration(filepaths, repository)
+        return filepaths
+
+    def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
+        return [
+            "--check",
+            "--no-cache",
+            *self._WARNING_ARGS,
+            *(["--diff"] if options.shows_diff else []),
         ]
 
+    def _get_fix_args(self, command: str, options: Tool.Options) -> list[str]:
+        return ["--in-place", *self._WARNING_ARGS]
+
     def _validate_configuration(
-        self, filepaths: list[Path], repository: Repository, options: Options
+        self, filepaths: list[Path], repository: Repository
     ) -> None:
         """Check the configuration files that apply to the files.
 
@@ -140,14 +103,13 @@ class Gersemi(Tool):
         Args:
             filepaths: The files, relative to the repository root.
             repository: The repository.
-            options: The options.
 
         Raises:
             Error: If a configuration file is invalid or one of its extensions cannot be
                 loaded.
         """
         for process in self._run_on_files(
-            ["--print-config", "verbose"], filepaths, repository, options
+            ["--print-config", "verbose"], filepaths, repository
         ):
             if process.exit_status != 0:
                 raise Error(process.output.strip())
@@ -163,14 +125,3 @@ class Gersemi(Tool):
                         r"^##   ", "", "".join(extension_errors), flags=re.MULTILINE
                     ).strip()
                 )
-
-    def _create_result(self, process: ToolProcess) -> Result:
-        if process.exit_status == 0:
-            return self._pass(process)
-
-        # Finding the files already failed for an invalid configuration file, which has
-        # status 1 as well. Status 123 stands for a syntax error.
-        return Result(
-            Status.Findings if process.exit_status in (1, 123) else Status.Failed,
-            process.output,
-        )

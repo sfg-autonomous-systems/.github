@@ -4,64 +4,35 @@ from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 from sfg_contribution_tooling import constants
-from sfg_contribution_tooling.tools.result import Result
-from sfg_contribution_tooling.tools.scope import Scope
-from sfg_contribution_tooling.tools.status import Status
 from sfg_contribution_tooling.tools.tool import Tool
 
 if TYPE_CHECKING:
     from sfg_contribution_tooling.repository import Repository
-    from sfg_contribution_tooling.tools.options import Options
-    from sfg_contribution_tooling.tools.tool_process import ToolProcess
 
 
 class Actionlint(Tool):
     """Lints GitHub Actions workflows."""
 
     name = "actionlint"
-    commands: ClassVar[dict[str, frozenset[Scope]]] = {name: frozenset({Scope.Lint})}
+    commands: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
+        name: frozenset({Tool.Scope.Lint})
+    }
     can_fix = False
 
+    _SUFFIXES = (".yaml", ".yml")
     _WORKFLOW_DIRECTORY: ClassVar[Path] = Path(".github") / "workflows"
 
-    def has_files(self, repository: Repository) -> bool:
-        return bool(self._find_files(repository))
+    def _is_supported(self, filepath: Path, repository: Repository) -> bool:
+        return filepath.is_relative_to(
+            self._WORKFLOW_DIRECTORY
+        ) and super()._is_supported(filepath, repository)
 
-    def check(self, command: str, repository: Repository, options: Options) -> Result:
-        return Result.combine(
-            self._create_result(process)
-            for process in self._run_on_files(
-                [
-                    # Otherwise, it takes the one in 'PATH', if there is any.
-                    "-shellcheck",
-                    str(constants.BINARY_DIRECTORY / "shellcheck"),
-                    # Not packaged, so the findings would depend on the machine.
-                    "-pyflakes=",
-                    "-color" if options.has_colors else "-no-color",
-                ],
-                self._find_files(repository),
-                repository,
-                options,
-            )
-        )
-
-    def fix(self, command: str, repository: Repository, options: Options) -> Result:
-        return self.check(command, repository, options)
-
-    @classmethod
-    def _find_files(cls, repository: Repository) -> list[Path]:
+    def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
         return [
-            filepath
-            for filepath in repository.files
-            if filepath.is_relative_to(cls._WORKFLOW_DIRECTORY)
-            and filepath.suffix in (".yaml", ".yml")
+            # Otherwise, it takes the one in 'PATH', if there is any.
+            "-shellcheck",
+            str(constants.BINARY_DIRECTORY / "shellcheck"),
+            # Not packaged, so the findings would depend on the machine.
+            "-pyflakes=",
+            "-color" if options.has_colors else "-no-color",
         ]
-
-    def _create_result(self, process: ToolProcess) -> Result:
-        if process.exit_status == 0:
-            return self._pass(process)
-
-        return Result(
-            Status.Findings if process.exit_status == 1 else Status.Failed,
-            process.output,
-        )

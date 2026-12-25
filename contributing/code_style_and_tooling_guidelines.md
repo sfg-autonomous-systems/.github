@@ -109,11 +109,11 @@ The settings and extensions of each language are in [`language-setups.jsonc`](..
 The editor only applies the tools to the files you open. To run them on a whole repository, use:
 
 ```bash
-sfg-contribution-tooling check # Report findings without changing files.
-sfg-contribution-tooling fix   # Format files and apply safe fixes.
+sfg-contribution-tooling check       # Report findings without changing files.
+sfg-contribution-tooling check --fix # Format files and apply safe fixes.
 ```
 
-Both also take files and directories, such as the changed files in a pre-commit hook. See `sfg-contribution-tooling check --help` and `sfg-contribution-tooling fix --help` for their options and exit statuses.
+See `sfg-contribution-tooling check --help` for the options and exit statuses.
 
 The results are the same as when running the tools directly, with the configuration files of the repository. A configuration file is required if the repository contains files of its language, e.g. `dprint.jsonc` for any JSON file.
 
@@ -121,14 +121,15 @@ The results are the same as when running the tools directly, with the configurat
 
 To exclude files, such as vendored or generated code, use the mechanism of each tool, as described in its documentation: [`clang-format`](https://clang.llvm.org/docs/ClangFormat.html#clang-format-ignore), [`dprint`](https://dprint.dev/config/#excludes), [`gersemi`](https://github.com/BlankSpruce/gersemi#usage), [`ruff`](https://docs.astral.sh/ruff/settings/#extend-exclude), [`rumdl`](https://rumdl.dev/global-settings/#exclude), [`shfmt`](https://github.com/mvdan/sh/blob/master/cmd/shfmt/shfmt.1.scd), [`ty`](https://docs.astral.sh/ty/reference/configuration/#exclude_1).
 
-`check` and `fix` differ from the tools in the following:
+`check` differs from the tools in the following:
 
 - Submodules and other repositories inside the repository are skipped unless a path inside one is passed.
 - Symlinks are skipped, except for passed ones to directories.
-- Exclusions also apply to passed files.
+- Files that git ignores are skipped, even if they are passed.
+- Settings that include or exclude files also apply to passed files.
+- `ruff` and `ty` also check Python scripts without a suffix, which are found by their shebang.
 - `shellcheck` has no exclusions of its own, so it follows those of `shfmt`.
 - `shellcheck` skips zsh scripts, as it does not support them.
-- `clang-format`, `shellcheck` and `shfmt` skip files that git ignores.
 - `gersemi` does not warn about commands it does not know.
 
-Outside of a git repository, such as in a workspace directory with several repositories, the current directory counts as the root. The repositories in it are then not skipped, and neither are the files they ignore, unless a tool applies `.gitignore` itself. Run `check` and `fix` inside a repository, or pass the paths of the repositories.
+Outside of a git repository, such as in a workspace directory with several repositories, the current directory counts as the root. The repositories in it are then not skipped, and neither are the files they ignore, unless a tool applies `.gitignore` itself. Run `check` inside a repository, or pass the paths of the repositories.
