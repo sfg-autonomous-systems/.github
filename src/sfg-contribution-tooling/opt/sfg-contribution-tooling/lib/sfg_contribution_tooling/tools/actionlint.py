@@ -23,9 +23,16 @@ class Actionlint(Tool):
     _WORKFLOW_DIRECTORY: ClassVar[Path] = Path(".github") / "workflows"
 
     def _is_supported(self, filepath: Path, repository: Repository) -> bool:
-        return filepath.is_relative_to(
-            self._WORKFLOW_DIRECTORY
-        ) and super()._is_supported(filepath, repository)
+        if not super()._is_supported(filepath, repository):
+            return False
+
+        # In a workspace, each repository has its own workflows. GitHub does not run
+        # those in other directories, such as in vendored code.
+        directory = repository.root / filepath.parent
+        return filepath.is_relative_to(self._WORKFLOW_DIRECTORY) or (
+            directory.parts[-2:] == self._WORKFLOW_DIRECTORY.parts
+            and (directory.parents[1] / ".git").exists()
+        )
 
     def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
         return [

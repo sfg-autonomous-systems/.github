@@ -778,11 +778,19 @@ class PathsTest(ToolsTestCase):
         self.write_file("a/.gitignore", "ignored\n")
         # Ruff would fail if it searched the nested repository.
         self.write_file("a/nested/ruff.toml", "invalid")
+        # GitHub only runs the workflows in the root of a repository.
+        path, content, _ = SAMPLES["actionlint"]
+
+        for directory in ("a/", "a/vendored/"):
+            self.write_file(f"{directory}{path}", content)
 
         for directory in ("a", "a/nested"):
             self.run_git("init", "--quiet", directory=directory)
 
         self.assert_checked(expected=["a/"])
+        output = self.run_cli("check", "--scope", "lint", expected_status=1).stdout
+        self.assertIn(f"\na/{path}:", output)
+        self.assertNotIn(f"a/vendored/{path}", output)
 
     def test_variables_of_a_git_hook_are_ignored(self) -> None:
         """The variables git sets for a hook do not redirect the search for files."""
