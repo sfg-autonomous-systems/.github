@@ -115,7 +115,7 @@ sfg-contribution-tooling check --fix # Format files and apply safe fixes.
 
 See `sfg-contribution-tooling check --help` for the options and exit statuses.
 
-The results are the same as when running the tools directly, with the configuration files of the repository. A configuration file is required if the repository contains files of its language, e.g. `dprint.jsonc` for any JSON file.
+The results are the same as when running the tools directly, with the configuration files of the repository. Without a configuration file, most tools silently use their defaults.
 
 #### Exclude Files
 
@@ -132,4 +132,4 @@ To exclude files, such as vendored or generated code, use the mechanism of each 
 - `shellcheck` skips zsh scripts, as it does not support them.
 - `gersemi` does not warn about commands it does not know.
 
-Outside of a git repository, such as in a workspace directory with several repositories, the current directory counts as the root, and its configuration files are required. The repositories in it are then checked, without their submodules and the files they ignore.
+Outside of a git repository, such as in a workspace directory with several repositories, the current directory counts as the root. The repositories in it are then checked, without their submodules and the files they ignore.

@@ -130,20 +130,19 @@ class CheckTest(ToolsTestCase):
                 self.assertEqual(set(statuses.values()), {"passed"})
                 self.assertIn("Missing extension missing", output)
 
-    def test_missing_configuration_file_fails_if_its_language_is_used(self) -> None:
-        """A missing file is an error, unless there are no files of its language."""
-        self.write_samples(has_findings=False)
+    def test_configuration_files_are_optional(self) -> None:
+        """The tools use their defaults. Dprint has none, so it only fails for JSON."""
         (self.directory / ".clang-format").unlink()
-        statuses, output = self.run_tools("check", expected_status=2)
+        (self.directory / "dprint.jsonc").unlink()
+        self.write_file("main.cpp", SAMPLES["clang-format"][1])
+        self.write_file("data.json", SAMPLES["dprint"][1])
 
-        self.assertEqual(statuses.pop("clang-format"), "failed")
-        self.assertEqual(set(statuses.values()), {"passed"})
-        self.assertIn(".clang-format: missing", output)
+        statuses, _ = self.run_tools("check", "main.cpp", expected_status=1)
+        self.assertEqual(statuses["clang-format"], "findings")
+        self.assertEqual(statuses["dprint"], "no files")
 
-        self.run_tools("check", "--skip", "clang-format")
-        (self.directory / "main.cpp").unlink()
-        statuses, _ = self.run_tools("check")
-        self.assertEqual(statuses["clang-format"], "no files")
+        statuses, _ = self.run_tools("check", "data.json", expected_status=2)
+        self.assertEqual(statuses["dprint"], "failed")
 
     def test_differing_configuration_file_is_only_a_warning(self) -> None:
         """A differing file is named, unless its tool does not run."""
@@ -458,10 +457,6 @@ class PathsTest(ToolsTestCase):
     def test_path_in_submodule_uses_the_submodule(self) -> None:
         """A path in a submodule is checked with the configuration of the submodule."""
         self.add_submodule()
-        statuses, output = self.run_tools("check", "mod", expected_status=2)
-        self.assertEqual(statuses["ruff check"], "failed")
-        self.assertIn("mod/ruff.toml: missing", output)
-
         self.run_cli("init", "mod")
         statuses, output = self.run_tools(
             "check", ".", "mod/format.py", expected_status=1
@@ -640,11 +635,6 @@ class PathsTest(ToolsTestCase):
         for args in ([], ["README.md"]):
             statuses, _ = self.run_tools("check", *args)
             self.assertEqual(statuses["ruff format"], "no files")
-
-        # The repository is not in Python only because of it.
-        config.unlink()
-        statuses, _ = self.run_tools("check")
-        self.assertEqual(statuses["ruff format"], "no files")
 
     def test_include_settings_apply_to_directories_and_passed_files(self) -> None:
         """They add files of other types and leave out those that do not match."""

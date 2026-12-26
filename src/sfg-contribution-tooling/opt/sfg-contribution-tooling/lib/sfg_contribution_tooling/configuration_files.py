@@ -51,23 +51,13 @@ class ConfigurationFiles:
         """
         missing = {
             directory / name: files.read_bytes(constants.CONFIG_DIRECTORY / name)
-            for name in self.find_missing(directory)
+            for name in self.names
+            if not (directory / name).exists()
         }
         self.warn_about_differing(directory)
 
         for target, content in missing.items():
             files.write(target, content, "Created")
-
-    def find_missing(self, directory: Path) -> list[str]:
-        """Find the files that do not exist in the directory.
-
-        Args:
-            directory: Repository root to look for the files in.
-
-        Returns:
-            The names of the missing files.
-        """
-        return [name for name in self.names if not (directory / name).exists()]
 
     def warn_about_differing(self, directory: Path) -> None:
         """Print a warning for each file that differs from the shipped one.

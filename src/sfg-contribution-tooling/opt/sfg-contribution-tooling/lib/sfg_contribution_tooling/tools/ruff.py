@@ -32,13 +32,6 @@ class Ruff(Tool):
     _INTERPRETERS = frozenset({"python"})
     _NO_FILES_MESSAGE = "No Python files found"
 
-    def needs_configuration_files(
-        self, filepaths: list[Path], repository: Repository
-    ) -> bool:
-        # A repository is not in Python only because it contains Markdown or a
-        # 'pyproject.toml', which ruff checks too.
-        return any(self._is_supported(path, repository) for path in filepaths)
-
     def check(
         self,
         command: str,

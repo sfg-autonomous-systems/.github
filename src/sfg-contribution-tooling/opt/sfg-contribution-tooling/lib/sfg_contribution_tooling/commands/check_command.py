@@ -40,13 +40,13 @@ class CheckCommand(Command):
         in rare cases, such as removing an import that is needed for its side effects,
         so review the changes.
 
-        Each tool uses its configuration file in the repository. A missing one is an
-        error if there are files of its language, and one that differs from the shipped
-        file is a warning. Files that git ignores are skipped unless they are given
-        themselves, and so are submodules unless a path inside one is given.
+        Each tool uses the configuration file it finds, and its defaults without one.
+        Prints a warning if a file in the repository root differs from the shipped one.
+        Files that git ignores are skipped unless they are given themselves, and so are
+        submodules unless a path inside one is given.
 
         Exits with status 0 if there are no findings or all are fixed, 1 if there are
-        findings left, and 2 if a tool failed or a configuration file is missing or
+        findings left, and 2 if a tool failed or a configuration file is
         invalid.
     """)
 
@@ -198,7 +198,7 @@ class CheckCommand(Command):
             The result of each command.
         """
         try:
-            filepaths = CheckCommand._find_files(tool, repository)
+            filepaths = tool.find_files(repository)
         except Error as error:
             results = dict.fromkeys(commands, CheckCommand._create_failure(error))
         else:
@@ -224,37 +224,6 @@ class CheckCommand(Command):
     @staticmethod
     def _create_failure(error: Error) -> Tool.Result:
         return Tool.Result(Tool.Status.Failed, f"Error: {error}\n")
-
-    @staticmethod
-    def _find_files(tool: Tool, repository: Repository) -> list[Path]:
-        """Find the files of a tool and check that its configuration files exist.
-
-        Args:
-            tool: The tool.
-            repository: The repository.
-
-        Returns:
-            The files, relative to the repository root.
-
-        Raises:
-            Error: If the search fails or a configuration file is missing.
-        """
-        filepaths = tool.find_files(repository)
-        missing = ConfigurationFiles(tool.CONFIGURATION_FILES).find_missing(
-            repository.root
-        )
-
-        if not missing:
-            return filepaths
-
-        # Without its configuration file, a tool may silently use its own defaults.
-        if not tool.needs_configuration_files(filepaths, repository):
-            return []
-
-        raise Error(
-            f"{', '.join(os.path.relpath(repository.root / name) for name in missing)}: "
-            f"missing, run '{constants.PROGRAM_NAME} init' in the repository root"
-        )
 
     @classmethod
     def _print_summary(

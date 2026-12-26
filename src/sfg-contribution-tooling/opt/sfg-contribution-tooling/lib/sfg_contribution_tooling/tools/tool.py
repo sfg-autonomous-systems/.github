@@ -118,7 +118,7 @@ class Tool(abc.ABC):
     # The commands of the tool that run one after another, by their name in the output,
     # with the scopes they belong to.
     COMMANDS: ClassVar[dict[str, frozenset[Scope]]]
-    # The configuration files the tool needs in the repository root.
+    # The shipped configuration files, for the warning if one in a repository differs.
     CONFIGURATION_FILES: ClassVar[tuple[str, ...]] = ()
     # Whether a fix changes files, instead of only reporting the findings.
     CAN_FIX: ClassVar[bool] = True
@@ -167,20 +167,6 @@ class Tool(abc.ABC):
             ),
         }
         return [path for path in repository.files if path in listed]
-
-    def needs_configuration_files(
-        self, filepaths: list[Path], repository: Repository
-    ) -> bool:
-        """Check whether the configuration files are required for the found files.
-
-        Args:
-            filepaths: The files found for the tool, relative to the repository root.
-            repository: The repository.
-
-        Returns:
-            Whether a missing configuration file is an error.
-        """
-        return bool(filepaths)
 
     def check(
         self,

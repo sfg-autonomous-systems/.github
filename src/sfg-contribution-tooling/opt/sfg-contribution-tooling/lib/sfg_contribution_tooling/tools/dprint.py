@@ -4,6 +4,7 @@ import re
 from typing import TYPE_CHECKING, ClassVar
 
 from sfg_contribution_tooling import constants
+from sfg_contribution_tooling.errors import Error
 from sfg_contribution_tooling.tools.tool import Tool
 
 if TYPE_CHECKING:
@@ -54,31 +55,6 @@ class Dprint(Tool):
         *_FILE_ARGS,
     ]
 
-    def needs_configuration_files(
-        self, filepaths: list[Path], repository: Repository
-    ) -> bool:
-        return any(self._is_supported(path, repository) for path in filepaths)
-
-    def check(
-        self,
-        command: str,
-        filepaths: list[Path],
-        repository: Repository,
-        options: Tool.Options,
-    ) -> Tool.Result:
-        self._validate_configuration(repository)
-        return super().check(command, filepaths, repository, options)
-
-    def fix(
-        self,
-        command: str,
-        filepaths: list[Path],
-        repository: Repository,
-        options: Tool.Options,
-    ) -> Tool.Result:
-        self._validate_configuration(repository)
-        return super().fix(command, filepaths, repository, options)
-
     def format_text(self, text: str, filename: str) -> str:
         """Format text with the shipped configuration file.
 
@@ -106,6 +82,23 @@ class Dprint(Tool):
         )
 
     def _list_files(self, repository: Repository) -> list[Path]:
+        if not repository.files:
+            return []
+
+        # The exit status for an invalid configuration file is otherwise the same as for
+        # a syntax error. The first run also compiles the plugins, whose messages would
+        # look like warnings.
+        process = self._run(["output-resolved-config"], repository.root)
+
+        if process.exit_status != 0:
+            # Has no defaults, but that only matters if there is anything to format.
+            if "No config file found" in process.stderr and not super()._list_files(
+                repository
+            ):
+                return []
+
+            raise Error(process.stderr.strip())
+
         # Its configuration file selects the files, even among passed ones.
         return repository.files
 
@@ -149,21 +142,6 @@ class Dprint(Tool):
             return self.Status.Failed
 
         return super()._get_status(process)
-
-    def _validate_configuration(self, repository: Repository) -> None:
-        """Check the configuration file in the repository root.
-
-        The exit status for an invalid one is otherwise the same as for a syntax error.
-        The first run also compiles the plugins, whose messages would look like
-        warnings.
-
-        Args:
-            repository: The repository.
-
-        Raises:
-            Error: If the configuration file is invalid.
-        """
-        self._run_search(["output-resolved-config"], repository)
 
     @staticmethod
     def _escape(match: re.Match[str]) -> str:
