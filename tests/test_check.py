@@ -730,7 +730,12 @@ class PathsTest(ToolsTestCase):
         self.write_file(f".hidden/a/{path}", content)
         self.assertEqual(self.run_tools("check")[0]["gersemi"], "no files")
 
-        for args in ([".hidden"], [".hidden/a"], [".", ".hidden"]):
+        for args in (
+            [".hidden"],
+            [".hidden/a"],
+            [".", ".hidden"],
+            [f".hidden/a/{path}"],
+        ):
             with self.subTest(args=args):
                 statuses, _ = self.run_tools("check", *args, expected_status=1)
                 self.assertEqual(statuses["gersemi"], "findings")

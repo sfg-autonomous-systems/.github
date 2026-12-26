@@ -53,10 +53,15 @@ class Gersemi(Tool):
         if not supported_files:
             return []
 
-        # The search leaves out hidden directories unless they are passed.
+        # The search leaves out hidden directories unless they are passed, even for a
+        # passed file in one.
+        passed_directories = [
+            *repository.directories,
+            *(path.parent for path in repository.explicit_files),
+        ]
         hidden_directories = [
             str(directory)
-            for directory in repository.directories
+            for directory in dict.fromkeys(passed_directories)
             if any(part.startswith(".") for part in directory.parts)
         ]
         # Lists the files each configuration applies to as comments. The search also
