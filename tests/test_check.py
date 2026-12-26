@@ -702,7 +702,7 @@ class PathsTest(ToolsTestCase):
                 (self.directory / path).unlink()
 
     def test_files_that_git_ignores_are_only_checked_if_passed(self) -> None:
-        """All tools check them then, committed or not. Their directory is not enough."""
+        """Passing their directory is not enough. Committed ones are no exception."""
         self.write_file(".gitignore", "ignored\n")
         self.write_samples_to("ignored/")
         paths = [
