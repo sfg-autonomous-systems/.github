@@ -10,9 +10,9 @@ from typing import ClassVar
 class Command(abc.ABC):
     """A command of the command line interface with its arguments and help."""
 
-    name: ClassVar[str]
-    help: ClassVar[str]
-    description: ClassVar[str]
+    NAME: ClassVar[str]
+    HELP: ClassVar[str]
+    DESCRIPTION: ClassVar[str]
 
     class HelpFormatter(argparse.RawDescriptionHelpFormatter):
         """Keeps the line breaks of descriptions, which are written for 80 columns.
@@ -54,9 +54,9 @@ class Command(abc.ABC):
             subparsers: Subparsers of the main parser.
         """
         parser = subparsers.add_parser(
-            self.name,
-            help=self.help,
-            description=self.description,
+            self.NAME,
+            help=self.HELP,
+            description=self.DESCRIPTION,
             formatter_class=Command.HelpFormatter,
         )
         self._add_arguments(parser)

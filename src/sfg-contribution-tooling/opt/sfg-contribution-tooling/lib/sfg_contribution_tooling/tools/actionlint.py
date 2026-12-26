@@ -13,11 +13,11 @@ if TYPE_CHECKING:
 class Actionlint(Tool):
     """Lints GitHub Actions workflows."""
 
-    name = "actionlint"
-    commands: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
-        name: frozenset({Tool.Scope.Lint})
+    NAME = "actionlint"
+    COMMANDS: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
+        NAME: frozenset({Tool.Scope.Lint})
     }
-    can_fix = False
+    CAN_FIX = False
 
     _SUFFIXES = (".yaml", ".yml")
     _WORKFLOW_DIRECTORY: ClassVar[Path] = Path(".github") / "workflows"

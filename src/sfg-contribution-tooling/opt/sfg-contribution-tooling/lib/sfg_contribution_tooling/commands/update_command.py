@@ -19,9 +19,9 @@ if TYPE_CHECKING:
 class UpdateCommand(Command):
     """Merges the settings and extensions into VS Code files, or only checks them."""
 
-    name = "update"
-    help = "merge the settings and extensions into existing VS Code files"
-    description = textwrap.dedent("""\
+    NAME = "update"
+    HELP = "merge the settings and extensions into existing VS Code files"
+    DESCRIPTION = textwrap.dedent("""\
         Merges the settings and extensions of the chosen languages into existing
         'settings.json', 'extensions.json' and 'devcontainer.json' files. Merges those
         of all languages unless '--languages' is given.

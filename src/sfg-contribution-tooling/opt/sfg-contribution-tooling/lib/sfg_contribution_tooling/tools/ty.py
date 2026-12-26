@@ -8,14 +8,14 @@ from sfg_contribution_tooling.tools.tool import Tool
 class Ty(Tool):
     """Checks the types of Python."""
 
-    name = "ty"
-    commands: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
-        name: frozenset({Tool.Scope.Lint})
+    NAME = "ty"
+    COMMANDS: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
+        NAME: frozenset({Tool.Scope.Lint})
     }
-    configuration_files = ("ty.toml",)
+    CONFIGURATION_FILES = ("ty.toml",)
     # Without the dependencies installed, 'ty check --fix' removes 'ty: ignore' comments
     # that are needed.
-    can_fix = False
+    CAN_FIX = False
 
     _SUFFIXES = (".ipynb", ".py", ".pyi")
     _INTERPRETERS = frozenset({"python"})

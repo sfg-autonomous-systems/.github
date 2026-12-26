@@ -15,11 +15,11 @@ if TYPE_CHECKING:
 class Dprint(Tool):
     """Formats Dockerfiles, JSON, TOML, XML and YAML."""
 
-    name = "dprint"
-    commands: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
-        name: frozenset({Tool.Scope.Format})
+    NAME = "dprint"
+    COMMANDS: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
+        NAME: frozenset({Tool.Scope.Format})
     }
-    configuration_files = ("dprint.jsonc",)
+    CONFIGURATION_FILES = ("dprint.jsonc",)
 
     # The files of the shipped configuration file.
     _SUFFIXES = (

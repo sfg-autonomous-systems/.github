@@ -18,11 +18,11 @@ class Rumdl(Tool):
     all findings belong to the lint scope.
     """
 
-    name = "rumdl"
-    commands: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
-        name: frozenset({Tool.Scope.Lint, Tool.Scope.Format})
+    NAME = "rumdl"
+    COMMANDS: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
+        NAME: frozenset({Tool.Scope.Lint, Tool.Scope.Format})
     }
-    configuration_files = (".rumdl.toml",)
+    CONFIGURATION_FILES = (".rumdl.toml",)
 
     # Happens for a single file next to a configuration file that excludes it, which
     # rumdl only applies to that file alone.

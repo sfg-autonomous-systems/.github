@@ -29,9 +29,9 @@ if TYPE_CHECKING:
 class CheckCommand(Command):
     """Runs the linters and formatters, and applies their fixes if asked to."""
 
-    name = "check"
-    help = "run the linters and formatters and optionally apply their fixes"
-    description = textwrap.dedent("""\
+    NAME = "check"
+    HELP = "run the linters and formatters and optionally apply their fixes"
+    DESCRIPTION = textwrap.dedent("""\
         Runs the linters and formatters on files and directories and reports their
         findings. Never changes files unless '--fix' is given.
 
@@ -74,8 +74,8 @@ class CheckCommand(Command):
         selected_commands = {
             tool: [
                 command
-                for command, scopes in tool.commands.items()
-                if tool.name not in (args.skip or [])
+                for command, scopes in tool.COMMANDS.items()
+                if tool.NAME not in (args.skip or [])
                 and not options.scopes.isdisjoint(scopes)
             ]
             for tool in self._TOOLS
@@ -114,7 +114,7 @@ class CheckCommand(Command):
                 if commands
             ]
 
-            for command in tool.commands:
+            for command in tool.COMMANDS:
                 results[command] = (
                     Tool.Result.combine(result[command] for result in tool_results)
                     if command in commands
@@ -148,7 +148,7 @@ class CheckCommand(Command):
             parser,
             "--skip",
             "tool",
-            [tool.name for tool in self._TOOLS],
+            [tool.NAME for tool in self._TOOLS],
             "tools to skip, separated by spaces",
         )
         group = parser.add_mutually_exclusive_group()
@@ -168,7 +168,7 @@ class CheckCommand(Command):
         tools: list[Tool], repositories: list[Repository]
     ) -> None:
         configuration_files = ConfigurationFiles(
-            name for tool in tools for name in tool.configuration_files
+            name for tool in tools for name in tool.CONFIGURATION_FILES
         )
 
         for repository in repositories:
@@ -240,7 +240,7 @@ class CheckCommand(Command):
             Error: If the search fails or a configuration file is missing.
         """
         filepaths = tool.find_files(repository)
-        missing = ConfigurationFiles(tool.configuration_files).find_missing(
+        missing = ConfigurationFiles(tool.CONFIGURATION_FILES).find_missing(
             repository.root
         )
 
@@ -269,10 +269,10 @@ class CheckCommand(Command):
         if not applies_fixes and any(
             results[command].status is Tool.Status.Findings
             for tool in cls._TOOLS
-            if tool.can_fix
-            for command in tool.commands
+            if tool.CAN_FIX
+            for command in tool.COMMANDS
         ):
             print(
-                f"\nRun '{constants.PROGRAM_NAME} {cls.name} --fix' to apply any "
+                f"\nRun '{constants.PROGRAM_NAME} {cls.NAME} --fix' to apply any "
                 "available fixes."
             )

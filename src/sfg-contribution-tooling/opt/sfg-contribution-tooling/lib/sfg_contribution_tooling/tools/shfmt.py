@@ -14,11 +14,11 @@ if TYPE_CHECKING:
 class Shfmt(Tool):
     """Formats shell scripts."""
 
-    name = "shfmt"
-    commands: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
-        name: frozenset({Tool.Scope.Format})
+    NAME = "shfmt"
+    COMMANDS: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
+        NAME: frozenset({Tool.Scope.Format})
     }
-    configuration_files = (".editorconfig",)
+    CONFIGURATION_FILES = (".editorconfig",)
 
     def _list_files(self, repository: Repository) -> list[Path]:
         scripts: list[Path] = []

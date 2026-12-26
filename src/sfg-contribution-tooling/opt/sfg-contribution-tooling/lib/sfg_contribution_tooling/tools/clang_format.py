@@ -17,11 +17,11 @@ if TYPE_CHECKING:
 class ClangFormat(Tool):
     """Formats C and C++."""
 
-    name = "clang-format"
-    commands: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
-        name: frozenset({Tool.Scope.Format})
+    NAME = "clang-format"
+    COMMANDS: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
+        NAME: frozenset({Tool.Scope.Format})
     }
-    configuration_files = (".clang-format",)
+    CONFIGURATION_FILES = (".clang-format",)
 
     # The suffixes of C and C++ in VS Code, without those of preprocessed files and
     # templates.

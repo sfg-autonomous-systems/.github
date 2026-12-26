@@ -114,14 +114,14 @@ class Tool(abc.ABC):
         def plain_stderr(self) -> str:
             return self._ESCAPE_SEQUENCE.sub("", self.stderr)
 
-    name: ClassVar[str]
+    NAME: ClassVar[str]
     # The commands of the tool that run one after another, by their name in the output,
     # with the scopes they belong to.
-    commands: ClassVar[dict[str, frozenset[Scope]]]
+    COMMANDS: ClassVar[dict[str, frozenset[Scope]]]
     # The configuration files the tool needs in the repository root.
-    configuration_files: ClassVar[tuple[str, ...]] = ()
+    CONFIGURATION_FILES: ClassVar[tuple[str, ...]] = ()
     # Whether a fix changes files, instead of only reporting the findings.
-    can_fix: ClassVar[bool] = True
+    CAN_FIX: ClassVar[bool] = True
 
     # The files of the tool: the ends of their names and their whole names, both in
     # lowercase, and the interpreters in the shebangs of scripts without a suffix.
@@ -142,7 +142,7 @@ class Tool(abc.ABC):
 
     @property
     def binary(self) -> Path:
-        return constants.BINARY_DIRECTORY / self.name
+        return constants.BINARY_DIRECTORY / self.NAME
 
     def find_files(self, repository: Repository) -> list[Path]:
         """Find the files to run the tool on.
@@ -228,7 +228,7 @@ class Tool(abc.ABC):
         Raises:
             Error: If the tool cannot be run or a file cannot be read.
         """
-        if not self.can_fix:
+        if not self.CAN_FIX:
             return self.check(command, filepaths, repository, options)
 
         contents = {
@@ -515,7 +515,7 @@ class Tool(abc.ABC):
             raise Error(f"{self.binary}: {files.describe_error(error)}") from None
 
         if result.returncode not in allowed_statuses:
-            raise Error(f"{self.name} failed: {result.stderr.strip()}")
+            raise Error(f"{self.NAME} failed: {result.stderr.strip()}")
 
         return result.stdout
 

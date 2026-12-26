@@ -25,11 +25,11 @@ if TYPE_CHECKING:
 class InitCommand(Command):
     """Sets up the configuration and VS Code files, never changing existing ones."""
 
-    name = "init"
-    help = (
+    NAME = "init"
+    HELP = (
         "create the missing configuration and VS Code files and check the existing ones"
     )
-    description = textwrap.dedent("""\
+    DESCRIPTION = textwrap.dedent("""\
         Copies the configuration files of the chosen languages into the directory and
         creates '.vscode/settings.json' and '.vscode/extensions.json'. Sets up all
         languages unless '--languages' is given.

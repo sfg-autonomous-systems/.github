@@ -18,14 +18,14 @@ class Shellcheck(Tool):
     except for zsh, which it does not support.
     """
 
-    name = "shellcheck"
-    commands: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
-        name: frozenset({Tool.Scope.Lint})
+    NAME = "shellcheck"
+    COMMANDS: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
+        NAME: frozenset({Tool.Scope.Lint})
     }
-    configuration_files = (".shellcheckrc",)
+    CONFIGURATION_FILES = (".shellcheckrc",)
     # Its fixes can change behavior, such as quoting a variable that holds several
     # arguments.
-    can_fix = False
+    CAN_FIX = False
 
     def _list_files(self, repository: Repository) -> list[Path]:
         return [

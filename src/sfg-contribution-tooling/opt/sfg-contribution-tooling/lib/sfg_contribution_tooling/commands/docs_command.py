@@ -17,9 +17,9 @@ if TYPE_CHECKING:
 class DocsCommand(Command):
     """Prints a topic of the contribution guidelines, or lists the topics."""
 
-    name = "docs"
-    help = "list the contribution guidelines or print one"
-    description = textwrap.dedent("""\
+    NAME = "docs"
+    HELP = "list the contribution guidelines or print one"
+    DESCRIPTION = textwrap.dedent("""\
         Prints a topic of the contribution guidelines as Markdown, or lists the
         topics with their descriptions if no topic is given.
 

@@ -15,9 +15,9 @@ if TYPE_CHECKING:
 class Gersemi(Tool):
     """Formats CMake."""
 
-    name = "gersemi"
-    commands: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
-        name: frozenset({Tool.Scope.Format})
+    NAME = "gersemi"
+    COMMANDS: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
+        NAME: frozenset({Tool.Scope.Format})
     }
 
     _SUFFIXES = (".cmake", ".cmake.in")

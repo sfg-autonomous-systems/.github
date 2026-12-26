@@ -18,13 +18,13 @@ class Ruff(Tool):
     _CHECK: ClassVar[str] = "ruff check"
     _FORMAT: ClassVar[str] = "ruff format"
 
-    name = "ruff"
+    NAME = "ruff"
     # The formatter runs last, as the fixes of the linter can need formatting.
-    commands: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
+    COMMANDS: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
         _CHECK: frozenset({Tool.Scope.Lint}),
         _FORMAT: frozenset({Tool.Scope.Format}),
     }
-    configuration_files = ("ruff.toml",)
+    CONFIGURATION_FILES = ("ruff.toml",)
 
     _SUFFIXES = (".ipynb", ".py", ".pyi")
     _INTERPRETERS = frozenset({"python"})
