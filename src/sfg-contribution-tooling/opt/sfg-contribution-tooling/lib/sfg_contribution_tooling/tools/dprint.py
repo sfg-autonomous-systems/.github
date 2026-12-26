@@ -44,8 +44,8 @@ class Dprint(Tool):
         20: Tool.Status.Findings,
     }
     _MAX_FILES = 1000
-    # The passed files are already without those that git ignores. Otherwise, it would
-    # also leave out ignored files that are committed.
+    # Git already selected the files. Otherwise, it would also leave out ignored files
+    # that are committed or passed.
     _FILE_ARGS: ClassVar[list[str]] = ["--no-gitignore"]
     _LIST_ARGS: ClassVar[list[str]] = [
         "check",

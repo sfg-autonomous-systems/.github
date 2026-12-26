@@ -24,6 +24,18 @@ class Rumdl(Tool):
     }
     CONFIGURATION_FILES = (".rumdl.toml",)
 
+    # Only used for passed files that git ignores, as rumdl finds all others itself.
+    _SUFFIXES = (
+        ".markdown",
+        ".md",
+        ".mdown",
+        ".mdx",
+        ".mkd",
+        ".mkdn",
+        ".qmd",
+        ".rmd",
+    )
+
     # Happens for a single file next to a configuration file that excludes it, which
     # rumdl only applies to that file alone.
     _NO_FILES_MESSAGE = "No markdown files left to check"

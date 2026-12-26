@@ -125,8 +125,8 @@ To exclude files, such as vendored or generated code, use the mechanism of each 
 
 - Submodules and other repositories inside the repository are skipped unless a path inside one is passed.
 - Symlinks are skipped, except for passed ones to directories.
-- Files that git ignores are skipped, even if they are passed.
-- Settings that include or exclude files also apply to passed files.
+- Files that git ignores are skipped unless they are passed themselves. Passing their directory is not enough.
+- Settings that include or exclude files also apply to passed files. For `ruff` and `rumdl`, only those that exclude files apply if git ignores the file.
 - `ruff` and `ty` also check Python scripts without a suffix, which are found by their shebang.
 - `shellcheck` has no exclusions of its own, so it follows those of `shfmt`.
 - `shellcheck` skips zsh scripts, as it does not support them.

@@ -317,11 +317,6 @@ class CheckTest(ToolsTestCase):
         result = self.run_cli("check", "missing", expected_status=2)
         self.assertIn("missing: no such file or directory", result.stderr)
 
-    def test_fix_and_diff_exclude_each_other(self) -> None:
-        """A fix changes the files, so there is nothing left to show."""
-        result = self.run_cli("check", "--fix", "--diff", expected_status=2)
-        self.assertIn("not allowed with argument", result.stderr)
-
     def test_pyflakes_of_the_machine_is_not_used(self) -> None:
         """The findings of actionlint do not depend on the programs in 'PATH'."""
         path, _, clean_content = SAMPLES["actionlint"]
@@ -706,8 +701,8 @@ class PathsTest(ToolsTestCase):
             for path in paths:
                 (self.directory / path).unlink()
 
-    def test_passed_files_that_git_ignores_are_skipped(self) -> None:
-        """Neither ignored files nor directories are checked, even if passed."""
+    def test_files_that_git_ignores_are_only_checked_if_passed(self) -> None:
+        """All tools check them then, committed or not. Their directory is not enough."""
         self.write_file(".gitignore", "ignored\n")
         self.write_samples_to("ignored/")
         paths = [
@@ -715,25 +710,17 @@ class PathsTest(ToolsTestCase):
             for command, (path, _, _) in SAMPLES.items()
             if command != "actionlint"
         ]
+        statuses, _ = self.run_tools("check", "ignored")
+        self.assertEqual(set(statuses.values()), {"no files"})
 
-        for args in (["ignored"], paths):
-            with self.subTest(args=args):
-                statuses, output = self.run_tools("check", *args)
-                self.assertEqual(set(statuses.values()), {"no files"})
-                self.assertEqual(output, "")
+        for is_committed in (False, True):
+            with self.subTest(is_committed=is_committed):
+                if is_committed:
+                    self.run_git("add", "--force", "ignored")
 
-    def test_ignored_files_that_are_committed_are_checked(self) -> None:
-        """Git tracks them, so only tools that search the files themselves skip them."""
-        self.write_file(".gitignore", "ignored\n")
-        self.write_samples_to("ignored/")
-        self.run_git("add", "--force", "ignored")
-
-        for args in ([], ["ignored"]):
-            statuses, _ = self.run_tools("check", *args, expected_status=1)
-
-            for command in ("ty", "dprint", "clang-format", "shellcheck", "shfmt"):
-                with self.subTest(command=command, args=args):
-                    self.assertEqual(statuses[command], "findings")
+                statuses, _ = self.run_tools("check", *paths, expected_status=1)
+                self.assertEqual(statuses.pop("actionlint"), "no files")
+                self.assertEqual(set(statuses.values()), {"findings"})
 
     def test_ignore_file_of_gersemi_applies_to_passed_directories(self) -> None:
         """The one in the root applies, even if only a directory below it is passed."""

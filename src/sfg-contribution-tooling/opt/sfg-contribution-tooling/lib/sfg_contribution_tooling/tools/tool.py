@@ -157,7 +157,15 @@ class Tool(abc.ABC):
         Raises:
             Error: If the tool searches the files itself and fails.
         """
-        listed = set(self._list_files(repository))
+        listed = {
+            *self._list_files(repository),
+            # Left out by the tools that search the files themselves.
+            *(
+                path
+                for path in repository.ignored_files
+                if self._is_supported(path, repository)
+            ),
+        }
         return [path for path in repository.files if path in listed]
 
     def needs_configuration_files(

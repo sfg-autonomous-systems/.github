@@ -27,8 +27,10 @@ class Repository:
     directories: list[Path] = field(default_factory=list)
     explicit_files: list[Path] = field(default_factory=list)
     # The files in the passed paths, relative to the root. Leaves out symlinks, files
-    # that git ignores, and files in submodules.
+    # that git ignores unless they are passed themselves, and files in submodules.
     files: list[Path] = field(default_factory=list)
+    # The passed files that git ignores, relative to the root, even if committed.
+    ignored_files: list[Path] = field(default_factory=list)
     # The absolute paths of the submodules and other repositories in this one.
     excluded_paths: list[Path] = field(default_factory=list)
 
@@ -122,12 +124,37 @@ class Repository:
         self.excluded_paths = [
             self.root / path for path in dict.fromkeys(excluded_paths)
         ]
+        self.ignored_files = self._find_ignored_files()
         self._add_files(
-            path
-            for path in map(Path, found_paths)
-            if path in self.explicit_files
-            or any(path.is_relative_to(directory) for directory in self.directories)
+            [
+                *(
+                    path
+                    for path in map(Path, found_paths)
+                    if path in self.explicit_files
+                    or any(
+                        path.is_relative_to(directory) for directory in self.directories
+                    )
+                ),
+                *self.ignored_files,
+            ]
         )
+
+    def _find_ignored_files(self) -> list[Path]:
+        if not self.explicit_files:
+            return []
+
+        # Without '--no-index', it leaves out committed files.
+        result = self._run_git(
+            self.root,
+            ["check-ignore", "--no-index", "-z", "--stdin"],
+            b"".join(os.fsencode(path) + b"\0" for path in self.explicit_files),
+        )
+
+        # Status 1 means that no file is ignored.
+        if result.returncode not in (0, 1):
+            raise Error(f"git failed: {os.fsdecode(result.stderr).strip()}")
+
+        return [Path(path) for path in os.fsdecode(result.stdout).split("\0") if path]
 
     def _find_files_without_git(self) -> None:
         found_paths = list(self.explicit_files)
@@ -192,7 +219,7 @@ class Repository:
 
     @classmethod
     def _run_git(
-        cls, directory: Path, args: list[str]
+        cls, directory: Path, args: list[str], stdin: bytes = b""
     ) -> subprocess.CompletedProcess[bytes]:
         environment = {
             name: value
@@ -206,7 +233,7 @@ class Repository:
             return subprocess.run(
                 ["git", "-C", str(directory), *args],
                 env=environment,
-                stdin=subprocess.DEVNULL,
+                input=stdin,
                 capture_output=True,
                 check=False,
             )

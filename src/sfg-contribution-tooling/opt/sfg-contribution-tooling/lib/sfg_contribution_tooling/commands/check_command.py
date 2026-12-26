@@ -42,8 +42,8 @@ class CheckCommand(Command):
 
         Each tool uses its configuration file in the repository. A missing one is an
         error if there are files of its language, and one that differs from the shipped
-        file is a warning. Files that git ignores are skipped, and so are submodules
-        unless a path inside one is given.
+        file is a warning. Files that git ignores are skipped unless they are given
+        themselves, and so are submodules unless a path inside one is given.
 
         Exits with status 0 if there are no findings or all are fixed, 1 if there are
         findings left, and 2 if a tool failed or a configuration file is missing or

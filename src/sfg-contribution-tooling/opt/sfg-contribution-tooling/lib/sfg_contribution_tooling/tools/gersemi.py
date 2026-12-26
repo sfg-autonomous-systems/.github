@@ -78,7 +78,11 @@ class Gersemi(Tool):
             Path(path).relative_to(repository.root)
             for path in re.findall(r"^## - (.+)$", process.stdout, re.MULTILINE)
         }
-        filepaths = [path for path in supported_files if path in found_files]
+        filepaths = [
+            path
+            for path in supported_files
+            if path in found_files or path in repository.ignored_files
+        ]
         self._validate_configuration(filepaths, repository)
         return filepaths
 
