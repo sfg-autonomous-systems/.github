@@ -44,8 +44,7 @@ class CheckCommand(Command):
         submodules unless a path inside one is given.
 
         Exits with status 0 if there are no findings or all are fixed, 1 if there are
-        findings left, and 2 if a tool failed or a configuration file is
-        invalid.
+        findings left, and 2 if a tool failed or a configuration file is invalid.
     """)
 
     _TOOLS: ClassVar[tuple[Tool, ...]] = (
