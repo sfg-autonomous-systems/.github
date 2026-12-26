@@ -17,11 +17,12 @@ class ConfigurationFiles:
     """Names of configuration files in '/opt/sfg-contribution-tooling/share/config/'."""
 
     def __init__(self, names: Iterable[str]) -> None:
+        # 'dict.fromkeys' removes duplicates and keeps the order.
         self.names = list(dict.fromkeys(names))
 
     @classmethod
     def combine(cls, language_setups: Iterable[LanguageSetup]) -> ConfigurationFiles:
-        """Combine the configuration files of the language setups, each name once.
+        """Combine the configuration files of the language setups.
 
         Args:
             language_setups: Setups whose configuration files to combine.

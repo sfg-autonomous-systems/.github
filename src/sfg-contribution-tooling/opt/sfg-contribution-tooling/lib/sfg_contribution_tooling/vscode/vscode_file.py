@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from sfg_contribution_tooling import files, jsonc
 from sfg_contribution_tooling.errors import Error, UnexpectedTypeError
-from sfg_contribution_tooling.tools import dprint
+from sfg_contribution_tooling.tools.dprint import Dprint
 from sfg_contribution_tooling.vscode.file_kind import FileKind
 from sfg_contribution_tooling.vscode.merge_strategy import MergeStrategy
 
@@ -253,7 +253,7 @@ class VsCodeFile:
             Error: If dprint cannot be run or fails.
         """
         try:
-            return dprint.format(text, self.filepath.name)
+            return Dprint().format_text(text, self.filepath.name)
         except Error as error:
             raise Error(f"{os.path.relpath(self.filepath)}: {error}") from None
 

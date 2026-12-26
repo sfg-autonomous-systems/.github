@@ -1,0 +1,136 @@
+from __future__ import annotations
+
+import os
+import re
+from pathlib import Path
+from typing import TYPE_CHECKING, ClassVar
+
+from sfg_contribution_tooling.errors import Error
+from sfg_contribution_tooling.tools.tool import Tool
+
+if TYPE_CHECKING:
+    from sfg_contribution_tooling.repository import Repository
+
+
+class Gersemi(Tool):
+    """Formats CMake."""
+
+    NAME = "gersemi"
+    COMMANDS: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
+        NAME: frozenset({Tool.Scope.Format})
+    }
+
+    _SUFFIXES = (".cmake", ".cmake.in")
+    _FILENAMES = frozenset({"cmakelists.txt", "cmakelists.txt.in"})
+    # An invalid configuration file has status 1 as well, but finding the files already
+    # fails for it. Status 123 stands for a syntax error.
+    _STATUSES: ClassVar[dict[int, Tool.Status]] = {
+        **Tool._STATUSES,
+        123: Tool.Status.Findings,
+    }
+    # Without definitions, it warns about every command of a package, such as those of
+    # ament, even if nothing is left to format.
+    _WARNING_ARGS: ClassVar[list[str]] = ["--no-warn-about-unknown-commands"]
+
+    def _list_files(self, repository: Repository) -> list[Path]:
+        """Let gersemi find the files, so that it applies its ignore files.
+
+        It only applies them when it searches a directory, and only below it. The search
+        therefore always starts in the repository root.
+
+        Args:
+            repository: The repository.
+
+        Returns:
+            The files, relative to the repository root.
+
+        Raises:
+            Error: If gersemi fails, such as for an invalid configuration file of one
+                of the files.
+        """
+        supported_files = super()._list_files(repository)
+
+        if not supported_files:
+            return []
+
+        # The search leaves out hidden directories unless they are passed, even for a
+        # passed file in one.
+        passed_directories = [
+            *repository.directories,
+            *(path.parent for path in repository.explicit_files),
+        ]
+        hidden_directories = [
+            str(directory)
+            for directory in dict.fromkeys(passed_directories)
+            if any(part.startswith(".") for part in directory.parts)
+        ]
+        # Lists the files each configuration applies to as comments. The search also
+        # goes through submodules, so an empty configuration file keeps it from reading
+        # theirs, which could be invalid.
+        process = self._run_search(
+            [
+                "--config",
+                os.devnull,
+                "--print-config",
+                "verbose",
+                "--",
+                ".",
+                *hidden_directories,
+            ],
+            repository,
+        )
+        found_files = {
+            Path(path).relative_to(repository.root)
+            for path in re.findall(r"^## - (.+)$", process.stdout, re.MULTILINE)
+        }
+        filepaths = [
+            path
+            for path in supported_files
+            if path in found_files or path in repository.ignored_files
+        ]
+        self._validate_configuration(filepaths, repository)
+        return filepaths
+
+    def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
+        return [
+            "--check",
+            "--no-cache",
+            *self._WARNING_ARGS,
+            *(["--diff"] if options.shows_diff else []),
+        ]
+
+    def _get_fix_args(self, command: str, options: Tool.Options) -> list[str]:
+        return ["--in-place", *self._WARNING_ARGS]
+
+    def _validate_configuration(
+        self, filepaths: list[Path], repository: Repository
+    ) -> None:
+        """Check the configuration files that apply to the files.
+
+        When formatting, the exit status for an invalid one is the same as for findings.
+
+        Args:
+            filepaths: The files, relative to the repository root.
+            repository: The repository.
+
+        Raises:
+            Error: If a configuration file is invalid or one of its extensions cannot be
+                loaded.
+        """
+        for process in self._run_on_files(
+            ["--print-config", "verbose"], filepaths, repository
+        ):
+            if process.exit_status != 0:
+                raise Error(process.output.strip())
+
+            # Only listed as a comment here, although formatting fails.
+            extension_errors = re.findall(
+                r"^## - \[.+\] error:\n((?:##   .*\n)+)", process.stdout, re.MULTILINE
+            )
+
+            if extension_errors:
+                raise Error(
+                    re.sub(
+                        r"^##   ", "", "".join(extension_errors), flags=re.MULTILINE
+                    ).strip()
+                )

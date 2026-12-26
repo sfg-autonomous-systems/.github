@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from sfg_contribution_tooling import constants
 from sfg_contribution_tooling.errors import Error
-from sfg_contribution_tooling.tools import rumdl
+from sfg_contribution_tooling.tools.rumdl import Rumdl
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -60,10 +60,11 @@ class DocsRenderer:
             Error: If an omit guard of the topic is not closed or not opened, or if
                 rumdl fails.
         """
+        rumdl = Rumdl()
         text = self._remove_omitted(text)
         # Turns reference links, autolinks and bare URLs into inline links, so that
         # only those are left to rewrite.
-        text = rumdl.fix(
+        text = rumdl.fix_text(
             text,
             ["MD034", "MD054"],
             [
@@ -76,13 +77,13 @@ class DocsRenderer:
         # With inline links forbidden as well, rumdl reports the range of each.
         text = self._rewrite_links(
             text,
-            rumdl.check(
+            rumdl.check_text(
                 text, ["MD054"], ["MD054.inline=false", "MD054.url-inline=false"]
             ),
         )
         # Only checked now, as rumdl takes link text like [CMake] for a use of the
         # definition [cmake].
-        unused_definitions = rumdl.check(text, ["MD053"])
+        unused_definitions = rumdl.check_text(text, ["MD053"])
         text = DocsRenderer._remove_lines(
             text, {warning["line"] for warning in unused_definitions}
         )
@@ -95,7 +96,7 @@ class DocsRenderer:
             rules.append("MD013")
             options += [f"MD013.line-length={width}", "MD013.reflow=true"]
 
-        return rumdl.fix(text, rules, options)
+        return rumdl.fix_text(text, rules, options)
 
     def _remove_omitted(self, text: str) -> str:
         kept: list[str] = []
