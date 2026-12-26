@@ -26,7 +26,6 @@ class Ruff(Tool):
         _CHECK: frozenset({Tool.Scope.Lint}),
         _FORMAT: frozenset({Tool.Scope.Format}),
     }
-    CONFIGURATION_FILES = ("ruff.toml",)
 
     _SUFFIXES = (".ipynb", ".py", ".pyi")
     _INTERPRETERS = frozenset({"python"})

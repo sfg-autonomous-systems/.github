@@ -144,17 +144,6 @@ class CheckTest(ToolsTestCase):
         statuses, _ = self.run_tools("check", "data.json", expected_status=2)
         self.assertEqual(statuses["dprint"], "failed")
 
-    def test_differing_configuration_file_is_only_a_warning(self) -> None:
-        """A differing file is named, unless its tool does not run."""
-        with (self.directory / "ruff.toml").open("a") as file:
-            file.write("# Changed.\n")
-
-        self.assertIn("ruff.toml: differs from", self.run_cli("check").stderr)
-        self.assertEqual(self.run_cli("check", "--skip", "ruff").stderr, "")
-        self.assertEqual(
-            self.run_cli("check", "--scope", "lint", "--skip", "ruff").stderr, ""
-        )
-
     def test_scope_and_skip_select_the_tools(self) -> None:
         """The tools of the other scope and the skipped ones do not run."""
         statuses, _ = self.run_tools(

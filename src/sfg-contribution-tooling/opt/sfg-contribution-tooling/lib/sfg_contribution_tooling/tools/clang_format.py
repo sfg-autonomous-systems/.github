@@ -21,7 +21,6 @@ class ClangFormat(Tool):
     COMMANDS: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
         NAME: frozenset({Tool.Scope.Format})
     }
-    CONFIGURATION_FILES = (".clang-format",)
 
     # The suffixes of C and C++ in VS Code, without those of preprocessed files and
     # templates.

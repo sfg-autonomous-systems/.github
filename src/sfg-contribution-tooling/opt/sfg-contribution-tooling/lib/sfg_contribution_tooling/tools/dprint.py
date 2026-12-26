@@ -20,7 +20,6 @@ class Dprint(Tool):
     COMMANDS: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
         NAME: frozenset({Tool.Scope.Format})
     }
-    CONFIGURATION_FILES = ("dprint.jsonc",)
 
     # The files of the shipped configuration file.
     _SUFFIXES = (

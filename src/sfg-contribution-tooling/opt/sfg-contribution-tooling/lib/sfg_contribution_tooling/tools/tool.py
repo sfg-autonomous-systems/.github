@@ -118,8 +118,6 @@ class Tool(abc.ABC):
     # The commands of the tool that run one after another, by their name in the output,
     # with the scopes they belong to.
     COMMANDS: ClassVar[dict[str, frozenset[Scope]]]
-    # The shipped configuration files, for the warning if one in a repository differs.
-    CONFIGURATION_FILES: ClassVar[tuple[str, ...]] = ()
     # Whether a fix changes files, instead of only reporting the findings.
     CAN_FIX: ClassVar[bool] = True
 

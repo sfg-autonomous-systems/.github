@@ -12,7 +12,6 @@ class Ty(Tool):
     COMMANDS: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
         NAME: frozenset({Tool.Scope.Lint})
     }
-    CONFIGURATION_FILES = ("ty.toml",)
     # Without the dependencies installed, 'ty check --fix' removes 'ty: ignore' comments
     # that are needed.
     CAN_FIX = False

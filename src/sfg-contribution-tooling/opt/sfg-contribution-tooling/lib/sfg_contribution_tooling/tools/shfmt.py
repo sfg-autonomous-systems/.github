@@ -18,7 +18,6 @@ class Shfmt(Tool):
     COMMANDS: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
         NAME: frozenset({Tool.Scope.Format})
     }
-    CONFIGURATION_FILES = (".editorconfig",)
 
     def _list_files(self, repository: Repository) -> list[Path]:
         scripts: list[Path] = []

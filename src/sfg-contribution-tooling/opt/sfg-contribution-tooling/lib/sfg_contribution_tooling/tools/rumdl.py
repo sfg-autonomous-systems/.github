@@ -22,7 +22,6 @@ class Rumdl(Tool):
     COMMANDS: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
         NAME: frozenset({Tool.Scope.Lint, Tool.Scope.Format})
     }
-    CONFIGURATION_FILES = (".rumdl.toml",)
 
     # Only used for passed files that git ignores, as rumdl finds all others itself.
     _SUFFIXES = (

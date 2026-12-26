@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, ClassVar
 
 from sfg_contribution_tooling import constants
 from sfg_contribution_tooling.commands.command import Command
-from sfg_contribution_tooling.configuration_files import ConfigurationFiles
 from sfg_contribution_tooling.errors import Error
 from sfg_contribution_tooling.repository import Repository
 from sfg_contribution_tooling.tools.actionlint import Actionlint
@@ -41,7 +40,6 @@ class CheckCommand(Command):
         so review the changes.
 
         Each tool uses the configuration file it finds, and its defaults without one.
-        Prints a warning if a file in the repository root differs from the shipped one.
         Files that git ignores are skipped unless they are given themselves, and so are
         submodules unless a path inside one is given.
 
@@ -83,10 +81,6 @@ class CheckCommand(Command):
 
         try:
             repositories = Repository.find_all([Path(path) for path in args.paths])
-            self._warn_about_differing_configuration_files(
-                [tool for tool, commands in selected_commands.items() if commands],
-                repositories,
-            )
         except Error as error:
             # Status 1 stands for findings.
             print(f"Error: {error}", file=sys.stderr)
@@ -162,17 +156,6 @@ class CheckCommand(Command):
             action="store_true",
             help="show the changes '--fix' would make",
         )
-
-    @staticmethod
-    def _warn_about_differing_configuration_files(
-        tools: list[Tool], repositories: list[Repository]
-    ) -> None:
-        configuration_files = ConfigurationFiles(
-            name for tool in tools for name in tool.CONFIGURATION_FILES
-        )
-
-        for repository in repositories:
-            configuration_files.warn_about_differing(repository.root)
 
     @staticmethod
     def _run_tool(

@@ -49,30 +49,19 @@ class ConfigurationFiles:
         Raises:
             Error: If a file cannot be read or written.
         """
-        missing = {
-            directory / name: files.read_bytes(constants.CONFIG_DIRECTORY / name)
-            for name in self.names
-            if not (directory / name).exists()
-        }
-        self.warn_about_differing(directory)
+        missing: dict[Path, bytes] = {}
 
-        for target, content in missing.items():
-            files.write(target, content, "Created")
-
-    def warn_about_differing(self, directory: Path) -> None:
-        """Print a warning for each file that differs from the shipped one.
-
-        Args:
-            directory: Repository root with the files, of which some may be missing.
-
-        Raises:
-            Error: If a file cannot be read.
-        """
         for name in self.names:
             source = constants.CONFIG_DIRECTORY / name
             target = directory / name
+            content = files.read_bytes(source)
 
-            if target.exists() and files.read_bytes(target) != files.read_bytes(source):
+            if not target.exists():
+                missing[target] = content
+            elif files.read_bytes(target) != content:
                 print(
                     f"{os.path.relpath(target)}: differs from {source}", file=sys.stderr
                 )
+
+        for target, content in missing.items():
+            files.write(target, content, "Created")

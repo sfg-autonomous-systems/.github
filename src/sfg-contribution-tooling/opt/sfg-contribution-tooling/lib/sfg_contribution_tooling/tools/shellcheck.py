@@ -22,7 +22,6 @@ class Shellcheck(Tool):
     COMMANDS: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
         NAME: frozenset({Tool.Scope.Lint})
     }
-    CONFIGURATION_FILES = (".shellcheckrc",)
     # Its fixes can change behavior, such as quoting a variable that holds several
     # arguments.
     CAN_FIX = False
