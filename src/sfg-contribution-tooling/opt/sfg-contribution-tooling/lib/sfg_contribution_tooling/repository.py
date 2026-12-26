@@ -18,8 +18,8 @@ if TYPE_CHECKING:
 class Repository:
     """The part of a repository that the check command runs on.
 
-    A directory that is not in a git repository counts as one without submodules and
-    ignored files.
+    A directory that is not in a git repository, such as a workspace, counts as one too.
+    The files that the repositories in it ignore are left out, and their submodules.
     """
 
     root: Path
@@ -161,6 +161,19 @@ class Repository:
 
         for directory in self.directories:
             for parent, subdirectory_names, names in os.walk(self.root / directory):
+                if ".git" in (*subdirectory_names, *names) and self._find_git_root(
+                    Path(parent)
+                ) == Path(parent):
+                    repository = Repository(Path(parent), [Path()])
+                    repository._find_files_with_git()
+                    self.excluded_paths += repository.excluded_paths
+                    found_paths += [
+                        (repository.root / path).relative_to(self.root)
+                        for path in repository.files
+                    ]
+                    subdirectory_names.clear()
+                    continue
+
                 subdirectory_names[:] = sorted(
                     name for name in subdirectory_names if name != ".git"
                 )

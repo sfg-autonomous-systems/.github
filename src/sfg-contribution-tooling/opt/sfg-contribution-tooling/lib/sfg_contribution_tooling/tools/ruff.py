@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import dataclasses
+import json
 import re
 from typing import TYPE_CHECKING, ClassVar
 
+from sfg_contribution_tooling.errors import Error
 from sfg_contribution_tooling.tools.tool import Tool
 
 if TYPE_CHECKING:
@@ -85,6 +87,7 @@ class Ruff(Tool):
             [
                 "check",
                 "--show-files",
+                "--verbose",
                 "--no-cache",
                 "--force-exclude",
                 *exclude_args,
@@ -92,15 +95,38 @@ class Ruff(Tool):
                 ".",
             ],
             repository,
+            (0, 2),
+        )
+
+        if process.exit_status == 2:
+            # Without the debug output, which would hide the error.
+            raise Error(
+                re.sub(
+                    r"^\[.+\]\[DEBUG\] .*\n", "", process.stderr, flags=re.MULTILINE
+                ).strip()
+            )
+
+        # The list leaves out Markdown, whose Python code blocks ruff formats. Only the
+        # debug output names it, with quotes and escape sequences like in JSON.
+        included_paths = set(
+            re.findall(
+                r'Included path via `[\w-]+`: (".*")$', process.stderr, re.MULTILINE
+            )
         )
         return [
             *self._parse_paths(process.stdout, repository),
-            # Not in the list: scripts without a suffix, which ruff only checks if they
-            # are passed, and Markdown, whose Python code blocks it formats.
             *(
                 path
                 for path in repository.files
-                if path.suffix == ".md"
+                if (
+                    path.suffix == ".md"
+                    and (
+                        path in repository.ignored_files
+                        or json.dumps(str(repository.root / path), ensure_ascii=False)
+                        in included_paths
+                    )
+                )
+                # Ruff only checks scripts without a suffix if they are passed.
                 or (not path.suffix and self._is_supported(path, repository))
             ),
         ]

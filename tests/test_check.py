@@ -634,8 +634,15 @@ class PathsTest(ToolsTestCase):
             self.assertEqual(statuses["ruff format"], "findings")
             self.assertEqual(statuses["ty"], "no files")
 
+        config = self.directory / "ruff.toml"
+        config.write_text(f'include = ["src"]\n{config.read_text()}')
+
+        for args in ([], ["README.md"]):
+            statuses, _ = self.run_tools("check", *args)
+            self.assertEqual(statuses["ruff format"], "no files")
+
         # The repository is not in Python only because of it.
-        (self.directory / "ruff.toml").unlink()
+        config.unlink()
         statuses, _ = self.run_tools("check")
         self.assertEqual(statuses["ruff format"], "no files")
 
@@ -784,6 +791,19 @@ class PathsTest(ToolsTestCase):
         self.write_samples_to("", "a/", "a/b/")
         self.assert_checked(expected=["", "a/", "a/b/"])
         self.assert_checked("a", expected=["a/", "a/b/"])
+
+    def test_repositories_in_a_workspace_are_checked(self) -> None:
+        """They need no configuration files, and their ignored files are left out."""
+        shutil.rmtree(self.directory / ".git")
+        self.write_samples_to("a/", "a/ignored/", "a/nested/")
+        self.write_file("a/.gitignore", "ignored\n")
+        # Ruff would fail if it searched the nested repository.
+        self.write_file("a/nested/ruff.toml", "invalid")
+
+        for directory in ("a", "a/nested"):
+            self.run_git("init", "--quiet", directory=directory)
+
+        self.assert_checked(expected=["a/"])
 
     def test_variables_of_a_git_hook_are_ignored(self) -> None:
         """The variables git sets for a hook do not redirect the search for files."""
