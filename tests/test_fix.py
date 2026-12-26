@@ -92,7 +92,7 @@ class FixTest(ToolsTestCase):
         self.assertFalse((self.directory / "output.txt").exists())
 
     def test_second_fix_changes_nothing(self) -> None:
-        """After fixing everything, every tool passes."""
+        """After fixing everything, every tool passes, and no caches are left."""
         for command, (path, content, _) in SAMPLES.items():
             if command not in REPORTING_COMMANDS:
                 self.write_file(path, content)
@@ -103,6 +103,8 @@ class FixTest(ToolsTestCase):
         self.assertEqual(output, "")
         self.assertEqual(statuses.pop("actionlint"), "skipped")
         self.assertEqual(set(statuses.values()), {"passed"})
+        # Outside of git, dprint would report the files in them.
+        self.assertEqual(list(self.directory.glob(".*_cache")), [])
 
     def test_unsafe_fixes_are_only_reported(self) -> None:
         """Unsafe fixes of ruff are not applied, even if the configuration has them."""

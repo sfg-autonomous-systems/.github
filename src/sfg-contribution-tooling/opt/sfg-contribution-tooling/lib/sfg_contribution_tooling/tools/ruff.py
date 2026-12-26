@@ -52,7 +52,6 @@ class Ruff(Tool):
                 for process in self._run_on_files(
                     [
                         "check",
-                        "--no-cache",
                         "--no-unsafe-fixes",
                         "--diff",
                         *self._get_common_args(options),
@@ -131,7 +130,7 @@ class Ruff(Tool):
             # Unsafe fixes are never applied, so they are not offered either.
             args = ["check", "--no-fix", "--no-fix-only", "--no-unsafe-fixes"]
 
-        return [*args, "--no-cache", *self._get_common_args(options)]
+        return [*args, *self._get_common_args(options)]
 
     def _get_fix_args(self, command: str, options: Tool.Options) -> list[str]:
         args = (
@@ -184,7 +183,7 @@ class Ruff(Tool):
 
     @staticmethod
     def _get_common_args(options: Tool.Options) -> list[str]:
-        return ["--force-exclude", "--color", options.color]
+        return ["--no-cache", "--force-exclude", "--color", options.color]
 
     @staticmethod
     def _create_pattern(path: str) -> str:

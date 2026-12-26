@@ -117,7 +117,8 @@ class Rumdl(Tool):
     def _get_fix_args(self, command: str, options: Tool.Options) -> list[str]:
         # Unlike 'check --fix', 'fmt' ignores the findings that are left.
         args = ["check", "--fix"] if Tool.Scope.Lint in options.scopes else ["fmt"]
-        return [*args, "--color", options.color]
+        # Outside of git, dprint would check the files of the cache.
+        return [*args, "--no-cache", "--color", options.color]
 
     def _names_fixed_files(self, process: Tool.Process) -> bool:
         # Not in all output formats, such as the one for GitHub.
