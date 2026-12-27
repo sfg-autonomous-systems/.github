@@ -47,8 +47,10 @@ class Tool(abc.ABC):
         """The options of the check command that change how the tools are called."""
 
         scopes: frozenset[Tool.Scope]
+        # Whether to fix files. A tool that cannot fix only checks them.
+        fix: bool
         # Whether to show the changes a fix would make.
-        shows_diff: bool
+        diff: bool
         has_colors: bool
 
         @property
@@ -56,7 +58,7 @@ class Tool(abc.ABC):
             """The value for the '--color' option that several tools have."""
             return "always" if self.has_colors else "never"
 
-    @dataclass
+    @dataclass(frozen=True)
     class Result:
         """The result of running a tool."""
 
@@ -85,7 +87,7 @@ class Tool(abc.ABC):
                 "".join(result.output for result in results),
             )
 
-    @dataclass
+    @dataclass(frozen=True)
     class Process:
         """A finished process of a tool."""
 
@@ -132,6 +134,9 @@ class Tool(abc.ABC):
     # Printed with exit status 0 if the configuration file excludes all passed files.
     _NO_FILES_MESSAGE: ClassVar[str | None] = None
 
+    # The environment variables to hide from the tool, besides those for colors.
+    _REMOVED_VARIABLES: ClassVar[tuple[str, ...]] = ()
+
     # Limits the arguments of one call, as Linux allows about 2 MB including the
     # environment.
     _MAX_ARGUMENTS_SIZE: ClassVar[int] = 1_000_000
@@ -160,11 +165,11 @@ class Tool(abc.ABC):
             # Left out by the tools that search the files themselves.
             *(
                 path
-                for path in repository.ignored_files
+                for path in repository.ignored_filepaths
                 if self._is_supported(path, repository)
             ),
         }
-        return [path for path in repository.files if path in listed]
+        return sorted(listed & repository.filepaths)
 
     def check(
         self,
@@ -173,7 +178,10 @@ class Tool(abc.ABC):
         repository: Repository,
         options: Options,
     ) -> Result:
-        """Check files without changing them.
+        """Check files, and fix what can be fixed safely if the options say so.
+
+        After a fix, names the changed files in front of the output, unless the tool
+        does so itself.
 
         Args:
             command: One of the commands of the tool.
@@ -182,54 +190,23 @@ class Tool(abc.ABC):
             options: The options.
 
         Returns:
-            The result.
+            The result, with only the findings that are left after a fix.
 
         Raises:
-            Error: If the tool cannot be run.
+            Error: If the tool cannot be run or a file to fix cannot be read.
         """
-        return self.Result.combine(
-            self._create_result(process)
-            for process in self._run_on_files(
-                self._get_check_args(command, options),
-                filepaths,
-                repository,
-                has_colors=options.has_colors,
-            )
+        fixable_files = (
+            self._find_fixable_files(filepaths, repository)
+            if options.fix and self.CAN_FIX
+            else []
         )
-
-    def fix(
-        self,
-        command: str,
-        filepaths: list[Path],
-        repository: Repository,
-        options: Options,
-    ) -> Result:
-        """Fix what can be fixed safely and report what is left.
-
-        Names the changed files in front of the output, unless the tool does so itself.
-
-        Args:
-            command: One of the commands of the tool.
-            filepaths: The files, relative to the repository root.
-            repository: The repository.
-            options: The options.
-
-        Returns:
-            The result.
-
-        Raises:
-            Error: If the tool cannot be run or a file cannot be read.
-        """
-        if not self.CAN_FIX:
-            return self.check(command, filepaths, repository, options)
-
         contents = {
             filepath: files.read_bytes(repository.root / filepath)
-            for filepath in self._find_fixable_files(filepaths, repository)
+            for filepath in fixable_files
         }
         processes = list(
             self._run_on_files(
-                self._get_fix_args(command, options),
+                self._get_check_args(command, options),
                 filepaths,
                 repository,
                 has_colors=options.has_colors,
@@ -257,7 +234,9 @@ class Tool(abc.ABC):
 
     @abc.abstractmethod
     def _get_check_args(self, command: str, options: Options) -> list[str]:
-        """Get the arguments that check files without changing them.
+        """Get the arguments that check files, or fix them if the options say so.
+
+        They must not change files without the option to fix.
 
         Args:
             command: One of the commands of the tool.
@@ -266,18 +245,6 @@ class Tool(abc.ABC):
         Returns:
             The arguments in front of the files.
         """
-
-    def _get_fix_args(self, command: str, options: Options) -> list[str]:
-        """Get the arguments that fix files. Only called if the tool can fix.
-
-        Args:
-            command: One of the commands of the tool.
-            options: The options.
-
-        Returns:
-            The arguments in front of the files.
-        """
-        raise NotImplementedError
 
     def _list_files(self, repository: Repository) -> list[Path]:
         """List the files of the tool, which can include some outside the passed paths.
@@ -292,7 +259,9 @@ class Tool(abc.ABC):
             Error: If the tool searches the files itself and fails.
         """
         return [
-            path for path in repository.files if self._is_supported(path, repository)
+            path
+            for path in repository.filepaths
+            if self._is_supported(path, repository)
         ]
 
     def _is_supported(self, filepath: Path, repository: Repository) -> bool:
@@ -373,8 +342,7 @@ class Tool(abc.ABC):
             "FORCE_COLOR",
             "CLICOLOR",
             "CLICOLOR_FORCE",
-            # Makes ruff write its output to a file, even into the repository.
-            "RUFF_OUTPUT_FILE",
+            *self._REMOVED_VARIABLES,
         )
         environment = {
             name: value

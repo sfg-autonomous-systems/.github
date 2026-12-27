@@ -10,16 +10,18 @@ from sfg_contribution_tooling import constants
 from sfg_contribution_tooling.commands.command import Command
 from sfg_contribution_tooling.errors import Error
 from sfg_contribution_tooling.repository import Repository
-from sfg_contribution_tooling.tools.actionlint import Actionlint
-from sfg_contribution_tooling.tools.clang_format import ClangFormat
-from sfg_contribution_tooling.tools.dprint import Dprint
-from sfg_contribution_tooling.tools.gersemi import Gersemi
-from sfg_contribution_tooling.tools.ruff import Ruff
-from sfg_contribution_tooling.tools.rumdl import Rumdl
-from sfg_contribution_tooling.tools.shellcheck import Shellcheck
-from sfg_contribution_tooling.tools.shfmt import Shfmt
-from sfg_contribution_tooling.tools.tool import Tool
-from sfg_contribution_tooling.tools.ty import Ty
+from sfg_contribution_tooling.tools import (
+    Actionlint,
+    ClangFormat,
+    Dprint,
+    Gersemi,
+    Ruff,
+    Rumdl,
+    Shellcheck,
+    Shfmt,
+    Tool,
+    Ty,
+)
 
 if TYPE_CHECKING:
     import argparse
@@ -32,19 +34,13 @@ class CheckCommand(Command):
     HELP = "run the linters and formatters and optionally apply their fixes"
     DESCRIPTION = textwrap.dedent("""\
         Runs the linters and formatters on files and directories and reports their
-        findings. Never changes files unless '--fix' is given.
+        findings. With '--fix', formats the files, applies safe fixes and reports what
+        is left.
 
-        With '--fix', formats files in place and applies the safe fixes of ruff and the
-        fixes of rumdl. Reports all other findings. Even safe fixes can change behavior
-        in rare cases, such as removing an import that is needed for its side effects,
-        so review the changes.
+        Skips submodules and files that git ignores, unless they are passed.
 
-        Each tool uses the configuration file it finds, and its defaults without one.
-        Files that git ignores are skipped unless they are given themselves, and so are
-        submodules unless a path inside one is given.
-
-        Exits with status 0 if there are no findings or all are fixed, 1 if there are
-        findings left, and 2 if a tool failed or a configuration file is invalid.
+        Exits with status 0 if no findings are left, 1 if there are any, and 2 if a tool
+        failed.
     """)
 
     _TOOLS: ClassVar[tuple[Tool, ...]] = (
@@ -62,9 +58,12 @@ class CheckCommand(Command):
     def run(self, args: argparse.Namespace) -> int:
         options = Tool.Options(
             scopes=(
-                frozenset(Tool.Scope) if args.scope is None else frozenset({args.scope})
+                frozenset(Tool.Scope)
+                if args.scope is None
+                else frozenset({Tool.Scope(args.scope)})
             ),
-            shows_diff=args.diff,
+            fix=args.fix,
+            diff=args.diff,
             has_colors=sys.stdout.isatty() and not os.environ.get("NO_COLOR"),
         )
         # The commands to run of each tool, which are none for a skipped tool.
@@ -95,7 +94,6 @@ class CheckCommand(Command):
                     commands,
                     repository,
                     options,
-                    applies_fixes=args.fix,
                     # The paths in the output are relative to the repository root.
                     heading_suffix=(
                         f" in {os.path.relpath(repository.root)}"
@@ -114,7 +112,7 @@ class CheckCommand(Command):
                     else Tool.Result(Tool.Status.Skipped)
                 )
 
-        self._print_summary(results, applies_fixes=args.fix)
+        self._print_summary(results, options)
         statuses = {result.status for result in results.values()}
 
         if Tool.Status.Failed in statuses:
@@ -132,9 +130,7 @@ class CheckCommand(Command):
         )
         parser.add_argument(
             "--scope",
-            type=Tool.Scope,
-            choices=list(Tool.Scope),
-            metavar=f"{{{','.join(scope.value for scope in Tool.Scope)}}}",
+            choices=[scope.value for scope in Tool.Scope],
             help="run only linters or only formatters (default: both)",
         )
         self._add_names_argument(
@@ -163,7 +159,6 @@ class CheckCommand(Command):
         repository: Repository,
         options: Tool.Options,
         *,
-        applies_fixes: bool,
         heading_suffix: str,
     ) -> dict[str, Tool.Result]:
         """Run commands of a tool on a repository and print their output.
@@ -173,7 +168,6 @@ class CheckCommand(Command):
             commands: The commands.
             repository: The repository.
             options: The options.
-            applies_fixes: Whether to fix the files instead of only checking them.
             heading_suffix: Text to append to the headings.
 
         Returns:
@@ -184,13 +178,12 @@ class CheckCommand(Command):
         except Error as error:
             results = dict.fromkeys(commands, CheckCommand._create_failure(error))
         else:
-            run = tool.fix if applies_fixes else tool.check
             results = {}
 
             for command in commands:
                 try:
                     results[command] = (
-                        run(command, filepaths, repository, options)
+                        tool.check(command, filepaths, repository, options)
                         if filepaths
                         else Tool.Result(Tool.Status.NoFiles)
                     )
@@ -209,7 +202,7 @@ class CheckCommand(Command):
 
     @classmethod
     def _print_summary(
-        cls, results: dict[str, Tool.Result], *, applies_fixes: bool
+        cls, results: dict[str, Tool.Result], options: Tool.Options
     ) -> None:
         width = max(map(len, results)) + 4
         print("== Summary ==")
@@ -217,7 +210,7 @@ class CheckCommand(Command):
         for command, result in results.items():
             print(f"{command:<{width}}{result.status.value}")
 
-        if not applies_fixes and any(
+        if not options.fix and any(
             results[command].status is Tool.Status.Findings
             for tool in cls._TOOLS
             if tool.CAN_FIX

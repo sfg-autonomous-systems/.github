@@ -106,17 +106,15 @@ class Rumdl(Tool):
         ]
 
     def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
-        if Tool.Scope.Lint not in options.scopes:
+        if options.fix:
+            # Unlike 'check --fix', 'fmt' ignores the findings that are left.
+            args = ["check", "--fix"] if Tool.Scope.Lint in options.scopes else ["fmt"]
+        elif Tool.Scope.Lint not in options.scopes:
             # Always shows the changes, as there is no other output for this scope.
             args = ["fmt", "--check"]
         else:
-            args = ["check", *(["--diff"] if options.shows_diff else [])]
+            args = ["check", *(["--diff"] if options.diff else [])]
 
-        return [*args, "--no-cache", "--color", options.color]
-
-    def _get_fix_args(self, command: str, options: Tool.Options) -> list[str]:
-        # Unlike 'check --fix', 'fmt' ignores the findings that are left.
-        args = ["check", "--fix"] if Tool.Scope.Lint in options.scopes else ["fmt"]
         # Outside of git, dprint would check the files of the cache.
         return [*args, "--no-cache", "--color", options.color]
 

@@ -27,9 +27,9 @@ class Actionlint(Tool):
             return False
 
         # In a workspace, each repository has its own workflows. GitHub does not run
-        # those in other directories, such as in vendored code.
+        # those in other directories, such as in vendored code or in subdirectories.
         directory = repository.root / filepath.parent
-        return filepath.is_relative_to(self._WORKFLOW_DIRECTORY) or (
+        return filepath.parent == self._WORKFLOW_DIRECTORY or (
             directory.parts[-2:] == self._WORKFLOW_DIRECTORY.parts
             and (directory.parents[1] / ".git").exists()
         )

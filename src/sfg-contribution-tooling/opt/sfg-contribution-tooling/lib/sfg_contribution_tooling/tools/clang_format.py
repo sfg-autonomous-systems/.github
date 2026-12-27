@@ -22,8 +22,8 @@ class ClangFormat(Tool):
         NAME: frozenset({Tool.Scope.Format})
     }
 
-    # The suffixes of C and C++ in VS Code, without those of preprocessed files and
-    # templates.
+    # The suffixes of C and C++ in VS Code, without preprocessed files ('.i', '.ii') and
+    # files that CMake fills in ('.h.in', '.hpp.in').
     _SUFFIXES = (
         ".c",
         ".c++",
@@ -40,8 +40,11 @@ class ClangFormat(Tool):
         ".hpp",
         ".hxx",
         ".inl",
+        ".ino",
         ".ipp",
         ".ixx",
+        ".mpp",
+        ".mxx",
         ".tpp",
         ".txx",
     )
@@ -60,7 +63,7 @@ class ClangFormat(Tool):
     ) -> Tool.Result:
         result = super().check(command, filepaths, repository, options)
 
-        if not options.shows_diff or result.status is not self.Status.Findings:
+        if not options.diff or result.status is not self.Status.Findings:
             return result
 
         # Taken from the output, as clang-format prints nothing for an ignored file, not
@@ -71,12 +74,12 @@ class ClangFormat(Tool):
         )
 
     def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
-        # The findings are only parsed if the changes are shown.
-        has_colors = options.has_colors and not options.shows_diff
-        return ["--dry-run", *(["--color"] if has_colors else [])]
+        if options.fix:
+            return ["-i"]
 
-    def _get_fix_args(self, command: str, options: Tool.Options) -> list[str]:
-        return ["-i"]
+        # The findings are only parsed if the changes are shown.
+        has_colors = options.has_colors and not options.diff
+        return ["--dry-run", *(["--color"] if has_colors else [])]
 
     def _get_status(self, process: Tool.Process) -> Tool.Status:
         if process.exit_status == 0 and self._FINDING_PATTERN.search(

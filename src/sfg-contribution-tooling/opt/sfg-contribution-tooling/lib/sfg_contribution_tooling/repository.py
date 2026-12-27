@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import os
 import re
 import subprocess
@@ -23,16 +24,16 @@ class Repository:
     """
 
     root: Path
-    # The passed directories and files, relative to the root.
-    directories: list[Path] = field(default_factory=list)
-    explicit_files: list[Path] = field(default_factory=list)
+    # The passed directories and filepaths, relative to the root.
+    directories: set[Path] = field(default_factory=set)
+    explicit_filepaths: set[Path] = field(default_factory=set)
     # The files in the passed paths, relative to the root. Leaves out symlinks, files
     # that git ignores unless they are passed themselves, and files in submodules.
-    files: list[Path] = field(default_factory=list)
+    filepaths: set[Path] = field(default_factory=set)
     # The passed files that git ignores, relative to the root, even if committed.
-    ignored_files: list[Path] = field(default_factory=list)
+    ignored_filepaths: set[Path] = field(default_factory=set)
     # The absolute paths of the submodules and other repositories in this one.
-    excluded_paths: list[Path] = field(default_factory=list)
+    excluded_paths: set[Path] = field(default_factory=set)
 
     # Set by git when it runs a hook, where they would redirect every git command to the
     # repository of the hook. For example, 'git commit' sets
@@ -56,7 +57,7 @@ class Repository:
         own. Symlinks are skipped, except for those to directories.
 
         Args:
-            paths: The passed files and directories.
+            paths: The passed filepaths and directories.
 
         Returns:
             The repositories, in the order of the paths.
@@ -90,13 +91,12 @@ class Repository:
                 root = directory
 
             repository = repositories.setdefault(root, cls(root))
-            passed_paths = (
-                repository.directories if is_directory else repository.explicit_files
-            )
             relative_path = resolved_path.relative_to(root)
 
-            if relative_path not in passed_paths:
-                passed_paths.append(relative_path)
+            if is_directory:
+                repository.directories.add(relative_path)
+            else:
+                repository.explicit_filepaths.add(relative_path)
 
         for root, repository in repositories.items():
             if root in git_roots:
@@ -121,78 +121,74 @@ class Repository:
             ),
             *(path for path in found_paths if path.endswith("/")),
         ]
-        self.excluded_paths = [
-            self.root / path for path in dict.fromkeys(excluded_paths)
-        ]
-        self.ignored_files = self._find_ignored_files()
+        self.excluded_paths = {self.root / path for path in excluded_paths}
+        self.ignored_filepaths = self._find_ignored_files()
         self._add_files(
             [
                 *(
                     path
                     for path in map(Path, found_paths)
-                    if path in self.explicit_files
+                    if path in self.explicit_filepaths
                     or any(
                         path.is_relative_to(directory) for directory in self.directories
                     )
                 ),
-                *self.ignored_files,
+                *self.ignored_filepaths,
             ]
         )
 
-    def _find_ignored_files(self) -> list[Path]:
-        if not self.explicit_files:
-            return []
+    def _find_ignored_files(self) -> set[Path]:
+        if not self.explicit_filepaths:
+            return set()
 
         # Without '--no-index', it leaves out committed files.
         result = self._run_git(
             self.root,
             ["check-ignore", "--no-index", "-z", "--stdin"],
-            b"".join(os.fsencode(path) + b"\0" for path in self.explicit_files),
+            b"".join(os.fsencode(path) + b"\0" for path in self.explicit_filepaths),
         )
 
         # Status 1 means that no file is ignored.
         if result.returncode not in (0, 1):
             raise Error(f"git failed: {os.fsdecode(result.stderr).strip()}")
 
-        return [Path(path) for path in os.fsdecode(result.stdout).split("\0") if path]
+        return {Path(path) for path in os.fsdecode(result.stdout).split("\0") if path}
 
     def _find_files_without_git(self) -> None:
-        found_paths = list(self.explicit_files)
+        found_paths = list(self.explicit_filepaths)
 
         for directory in self.directories:
             for parent, subdirectory_names, names in os.walk(self.root / directory):
                 if ".git" in (*subdirectory_names, *names) and self._find_git_root(
                     Path(parent)
                 ) == Path(parent):
-                    repository = Repository(Path(parent), [Path()])
+                    repository = Repository(Path(parent), {Path()})
                     repository._find_files_with_git()
-                    self.excluded_paths += repository.excluded_paths
+                    self.excluded_paths |= repository.excluded_paths
                     found_paths += [
                         (repository.root / path).relative_to(self.root)
-                        for path in repository.files
+                        for path in repository.filepaths
                     ]
                     subdirectory_names.clear()
                     continue
 
-                subdirectory_names[:] = sorted(
+                subdirectory_names[:] = [
                     name for name in subdirectory_names if name != ".git"
-                )
+                ]
                 found_paths += [
-                    (Path(parent) / name).relative_to(self.root)
-                    for name in sorted(names)
+                    (Path(parent) / name).relative_to(self.root) for name in names
                 ]
 
         self._add_files(found_paths)
 
     def _add_files(self, found_paths: Iterable[Path]) -> None:
-        # Git lists a file with merge conflicts several times.
-        for path in dict.fromkeys(found_paths):
+        for path in found_paths:
             absolute_path = self.root / path
 
             # The target of a link is checked itself if it is in the repository, and
             # tools that write a new file would replace the link.
             if absolute_path.is_file() and not absolute_path.is_symlink():
-                self.files.append(path)
+                self.filepaths.add(path)
 
     def _list_with_git(self, *options: str) -> list[str]:
         result = self._run_git(self.root, ["ls-files", "-z", *options])
@@ -203,8 +199,11 @@ class Repository:
         return [entry for entry in os.fsdecode(result.stdout).split("\0") if entry]
 
     @classmethod
+    @functools.cache
     def _find_git_root(cls, directory: Path) -> Path | None:
         """Find the root of the git repository the directory is in.
+
+        Cached, as many of the passed files can be in the same directory.
 
         Args:
             directory: The directory.

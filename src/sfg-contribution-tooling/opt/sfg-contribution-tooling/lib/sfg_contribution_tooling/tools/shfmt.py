@@ -25,7 +25,7 @@ class Shfmt(Tool):
         for process in self._run_on_files(
             # Separates the names by null characters, as they can contain newlines.
             ["--apply-ignore", "--find=0"],
-            repository.files,
+            sorted(repository.filepaths),
             repository,
         ):
             if process.exit_status != 0:
@@ -36,10 +36,10 @@ class Shfmt(Tool):
         return scripts
 
     def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
-        return ["--apply-ignore", "--diff" if options.shows_diff else "--list"]
+        if options.fix:
+            return ["--apply-ignore", "--write"]
 
-    def _get_fix_args(self, command: str, options: Tool.Options) -> list[str]:
-        return ["--apply-ignore", "--write"]
+        return ["--apply-ignore", "--diff" if options.diff else "--list"]
 
     def _get_status(self, process: Tool.Process) -> Tool.Status:
         # The status is the same if a file cannot be read or written. Only syntax errors

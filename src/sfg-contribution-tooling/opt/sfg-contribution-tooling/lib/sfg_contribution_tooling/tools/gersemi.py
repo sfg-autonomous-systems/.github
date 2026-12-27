@@ -57,7 +57,7 @@ class Gersemi(Tool):
         # passed file in one.
         passed_directories = [
             *repository.directories,
-            *(path.parent for path in repository.explicit_files),
+            *(path.parent for path in repository.explicit_filepaths),
         ]
         hidden_directories = [
             str(directory)
@@ -86,21 +86,21 @@ class Gersemi(Tool):
         filepaths = [
             path
             for path in supported_files
-            if path in found_files or path in repository.ignored_files
+            if path in found_files or path in repository.ignored_filepaths
         ]
         self._validate_configuration(filepaths, repository)
         return filepaths
 
     def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
+        if options.fix:
+            return ["--in-place", *self._WARNING_ARGS]
+
         return [
             "--check",
             "--no-cache",
             *self._WARNING_ARGS,
-            *(["--diff"] if options.shows_diff else []),
+            *(["--diff"] if options.diff else []),
         ]
-
-    def _get_fix_args(self, command: str, options: Tool.Options) -> list[str]:
-        return ["--in-place", *self._WARNING_ARGS]
 
     def _validate_configuration(
         self, filepaths: list[Path], repository: Repository

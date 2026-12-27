@@ -29,6 +29,8 @@ class Ruff(Tool):
 
     _SUFFIXES = (".ipynb", ".py", ".pyi")
     _INTERPRETERS = frozenset({"python"})
+    # Makes ruff write its output to a file, even into the repository.
+    _REMOVED_VARIABLES = ("RUFF_OUTPUT_FILE",)
     _NO_FILES_MESSAGE = "No Python files found"
 
     def check(
@@ -44,7 +46,7 @@ class Ruff(Tool):
         # Whether there are others is not clear from the output, as its format varies.
         if (
             command == self._CHECK
-            and options.shows_diff
+            and options.diff
             and result.status is self.Status.Findings
         ):
             diff = self.Result.combine(
@@ -108,11 +110,11 @@ class Ruff(Tool):
             *self._parse_paths(process.stdout, repository),
             *(
                 path
-                for path in repository.files
+                for path in repository.filepaths
                 if (
                     path.suffix == ".md"
                     and (
-                        path in repository.ignored_files
+                        path in repository.ignored_filepaths
                         or json.dumps(str(repository.root / path), ensure_ascii=False)
                         in included_paths
                     )
@@ -124,26 +126,23 @@ class Ruff(Tool):
 
     def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
         if command == self._FORMAT:
-            args = ["format", "--diff" if options.shows_diff else "--check"]
-        else:
-            # The configuration file can turn on fixes, even with '--no-fix' alone.
-            # Unsafe fixes are never applied, so they are not offered either.
-            args = ["check", "--no-fix", "--no-fix-only", "--no-unsafe-fixes"]
+            args = ["format"]
 
-        return [*args, *self._get_common_args(options)]
-
-    def _get_fix_args(self, command: str, options: Tool.Options) -> list[str]:
-        args = (
-            ["format"]
-            if command == self._FORMAT
-            else [
+            if not options.fix:
+                args.append("--diff" if options.diff else "--check")
+        elif options.fix:
+            args = [
                 "check",
                 "--fix",
                 "--no-fix-only",
                 "--no-unsafe-fixes",
                 "--show-fixes",
             ]
-        )
+        else:
+            # The configuration file can turn on fixes, even with '--no-fix' alone.
+            # Unsafe fixes are never applied, so they are not offered either.
+            args = ["check", "--no-fix", "--no-fix-only", "--no-unsafe-fixes"]
+
         return [*args, *self._get_common_args(options)]
 
     def _names_fixed_files(self, process: Tool.Process) -> bool:

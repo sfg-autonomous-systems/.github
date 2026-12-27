@@ -131,5 +131,6 @@ To exclude files, such as vendored or generated code, use the mechanism of each 
 - `shellcheck` has no exclusions of its own, so it follows those of `shfmt`.
 - `shellcheck` skips zsh scripts, as it does not support them.
 - `gersemi` does not warn about commands it does not know.
+- `actionlint` skips workflows in subdirectories of `.github/workflows`, as GitHub does not run them.
 
 Outside of a git repository, such as in a workspace directory with several repositories, the current directory counts as the root. The repositories in it are then checked, without their submodules and the files they ignore.

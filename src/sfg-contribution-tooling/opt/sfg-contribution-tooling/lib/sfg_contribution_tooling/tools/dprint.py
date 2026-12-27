@@ -81,7 +81,7 @@ class Dprint(Tool):
         )
 
     def _list_files(self, repository: Repository) -> list[Path]:
-        if not repository.files:
+        if not repository.filepaths:
             return []
 
         # The exit status for an invalid configuration file is otherwise the same as for
@@ -99,16 +99,16 @@ class Dprint(Tool):
             raise Error(process.stderr.strip())
 
         # Its configuration file selects the files, even among passed ones.
-        return repository.files
+        return list(repository.filepaths)
 
     def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
-        if options.shows_diff:
+        if options.fix:
+            return ["fmt", *self._FILE_ARGS]
+
+        if options.diff:
             return ["check", "--incremental=false", *self._FILE_ARGS]
 
         return self._LIST_ARGS
-
-    def _get_fix_args(self, command: str, options: Tool.Options) -> list[str]:
-        return ["fmt", *self._FILE_ARGS]
 
     def _find_fixable_files(
         self, filepaths: list[Path], repository: Repository

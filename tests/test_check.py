@@ -797,6 +797,17 @@ class PathsTest(ToolsTestCase):
         self.assertIn(f"\na/{path}:", output)
         self.assertNotIn(f"a/vendored/{path}", output)
 
+    def test_workflows_in_subdirectories_are_skipped(self) -> None:
+        """GitHub does not run them, so they are not even checked if passed."""
+        _, content, _ = SAMPLES["actionlint"]
+        path = ".github/workflows/nested/ci.yaml"
+        self.write_file(path, content)
+
+        for paths in ([], [path]):
+            with self.subTest(paths=paths):
+                statuses, _ = self.run_tools("check", "--scope", "lint", *paths)
+                self.assertEqual(statuses["actionlint"], "no files")
+
     def test_variables_of_a_git_hook_are_ignored(self) -> None:
         """The variables git sets for a hook do not redirect the search for files."""
         self.add_submodule()
