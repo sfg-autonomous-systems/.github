@@ -195,14 +195,14 @@ class Tool(abc.ABC):
         Raises:
             Error: If the tool cannot be run or a file to fix cannot be read.
         """
-        fixable_files = (
+        fixable_filepaths = (
             self._find_fixable_files(filepaths, repository)
             if options.fix and self.CAN_FIX
             else []
         )
         contents = {
             filepath: files.read_bytes(repository.root / filepath)
-            for filepath in fixable_files
+            for filepath in fixable_filepaths
         }
         processes = list(
             self._run_on_files(
@@ -213,19 +213,19 @@ class Tool(abc.ABC):
             )
         )
         result = self.Result.combine(map(self._create_result, processes))
-        changed_files = [
+        changed_filepaths = [
             filepath
             for filepath, content in contents.items()
             if files.read_bytes(repository.root / filepath) != content
         ]
 
-        if not changed_files:
+        if not changed_filepaths:
             return result
 
         names = (
             ""
             if any(map(self._names_fixed_files, processes))
-            else "".join(f"{filepath}\n" for filepath in changed_files)
+            else "".join(f"{filepath}\n" for filepath in changed_filepaths)
         )
         return self.Result(
             self.Status.Fixed if result.status is self.Status.Passed else result.status,

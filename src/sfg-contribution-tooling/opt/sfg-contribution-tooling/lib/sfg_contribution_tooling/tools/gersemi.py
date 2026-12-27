@@ -48,9 +48,9 @@ class Gersemi(Tool):
             Error: If gersemi fails, such as for an invalid configuration file of one
                 of the files.
         """
-        supported_files = super()._list_files(repository)
+        supported_filepaths = super()._list_files(repository)
 
-        if not supported_files:
+        if not supported_filepaths:
             return []
 
         # The search leaves out hidden directories unless they are passed, even for a
@@ -79,14 +79,14 @@ class Gersemi(Tool):
             ],
             repository,
         )
-        found_files = {
+        found_filepaths = {
             Path(path).relative_to(repository.root)
             for path in re.findall(r"^## - (.+)$", process.stdout, re.MULTILINE)
         }
         filepaths = [
             path
-            for path in supported_files
-            if path in found_files or path in repository.ignored_filepaths
+            for path in supported_filepaths
+            if path in found_filepaths or path in repository.ignored_filepaths
         ]
         self._validate_configuration(filepaths, repository)
         return filepaths
