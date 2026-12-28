@@ -136,6 +136,8 @@ class Tool(abc.ABC):
 
     # The environment variables to hide from the tool, besides those for colors.
     _REMOVED_VARIABLES: ClassVar[tuple[str, ...]] = ()
+    # The environment variables to set for the tool.
+    _ADDED_VARIABLES: ClassVar[dict[str, str]] = {}
 
     # Limits the arguments of one call, as Linux allows about 2 MB including the
     # environment.
@@ -352,6 +354,7 @@ class Tool(abc.ABC):
         # The output is captured, so the tools cannot see whether it ends up in a
         # terminal.
         environment["FORCE_COLOR" if has_colors else "NO_COLOR"] = "1"
+        environment.update(self._ADDED_VARIABLES)
 
         try:
             result = subprocess.run(
