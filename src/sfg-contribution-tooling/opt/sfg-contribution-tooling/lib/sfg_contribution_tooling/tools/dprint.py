@@ -40,7 +40,7 @@ class Dprint(Tool):
         ),
         filenames=("dockerfile",),
     )
-    _MAX_FILES = 1000
+    _MAX_FILES_PER_CALL = 1000
     # Git already selected the files. Otherwise, it would also leave out ignored files
     # that are committed or passed.
     _FILE_ARGS: ClassVar[list[str]] = ["--no-gitignore"]

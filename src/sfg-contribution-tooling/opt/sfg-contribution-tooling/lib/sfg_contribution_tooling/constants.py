@@ -20,5 +20,9 @@ GENERAL_LANGUAGE_KEY = "general"
 # replaced.
 APPEND_MARKER = ">>"
 
+# Limits the size of the arguments of one call in bytes, as Linux allows about 2 MB
+# including the environment.
+MAX_ARGUMENTS_SIZE = 1_000_000
+
 # Links in the docs to repository files that are not installed point here.
 REPOSITORY_URL = "https://github.com/sfg-autonomous-systems/.github/blob/main"

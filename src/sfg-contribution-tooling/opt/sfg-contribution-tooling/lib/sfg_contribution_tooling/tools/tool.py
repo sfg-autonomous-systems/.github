@@ -140,11 +140,9 @@ class Tool(abc.ABC):
     # 'None'. Those for colors are always handled.
     _ENVIRONMENT_VARIABLES: ClassVar[dict[str, str | None]] = {}
 
-    # Limits the arguments of one call, as Linux allows about 2 MB including the
-    # environment.
-    _MAX_ARGUMENTS_SIZE: ClassVar[int] = 1_000_000
-    # Limits the files of one call, for tools whose run time grows with their square.
-    _MAX_FILES: ClassVar[int] = sys.maxsize
+    # For tools whose run time grows with the square of the number of files. Not limited
+    # for the others, as some only check references between files of the same call.
+    _MAX_FILES_PER_CALL: ClassVar[int] = sys.maxsize
 
     @property
     def binary(self) -> Path:
@@ -428,8 +426,8 @@ class Tool(abc.ABC):
             argument_size = len(os.fsencode(argument)) + 9
 
             if chunk and (
-                len(chunk) == self._MAX_FILES
-                or size + argument_size > self._MAX_ARGUMENTS_SIZE
+                len(chunk) == self._MAX_FILES_PER_CALL
+                or size + argument_size > constants.MAX_ARGUMENTS_SIZE
             ):
                 yield self._run(
                     [*args, "--", *chunk], repository.root, has_colors=has_colors

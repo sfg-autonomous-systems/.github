@@ -19,7 +19,7 @@ class Ty(Tool):
     _SUPPORTED_FILE_TYPES = Tool.SupportedFileTypes(
         suffixes=(".ipynb", ".py", ".pyi"), interpreters=("python",)
     )
-    _MAX_FILES = 5000
+    _MAX_FILES_PER_CALL = 5000
 
     def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
         return ["check", "--force-exclude", "--no-progress", "--color", options.color]
