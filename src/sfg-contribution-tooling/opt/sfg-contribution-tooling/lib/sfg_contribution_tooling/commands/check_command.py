@@ -66,7 +66,8 @@ class CheckCommand(Command):
             diff=args.diff,
             has_colors=sys.stdout.isatty() and not os.environ.get("NO_COLOR"),
         )
-        # The commands to run of each tool, which are none for a skipped tool.
+        # The commands to run of each tool. Skipped tools are kept with no commands so
+        # that the summary lists them.
         selected_commands = {
             tool: [
                 command
@@ -88,8 +89,8 @@ class CheckCommand(Command):
 
         # All tools run even if one fails.
         for tool, commands in selected_commands.items():
-            tool_results = [
-                self._run_tool(
+            results_per_repository = [
+                self._run(
                     tool,
                     commands,
                     repository,
@@ -107,7 +108,9 @@ class CheckCommand(Command):
 
             for command in tool.COMMANDS:
                 results[command] = (
-                    Tool.Result.combine(result[command] for result in tool_results)
+                    Tool.Result.combine(
+                        result[command] for result in results_per_repository
+                    )
                     if command in commands
                     else Tool.Result(Tool.Status.Skipped)
                 )
@@ -153,7 +156,7 @@ class CheckCommand(Command):
         )
 
     @staticmethod
-    def _run_tool(
+    def _run(
         tool: Tool,
         commands: list[str],
         repository: Repository,
