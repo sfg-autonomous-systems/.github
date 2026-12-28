@@ -50,8 +50,6 @@ class ClangFormat(Tool):
             ".txx",
         ),
     )
-    # Without '-Werror', it exits with status 0 despite findings and with 1 if it fails.
-    _STATUSES: ClassVar[dict[int, Tool.Status]] = {0: Tool.Status.Passed}
     _FINDING_PATTERN: ClassVar[re.Pattern[str]] = re.compile(
         r"^(.+?):\d+:\d+: warning: .*\[-Wclang-format-violations\]$", re.MULTILINE
     )
@@ -84,12 +82,16 @@ class ClangFormat(Tool):
         return ["--dry-run", *(["--color"] if has_colors else [])]
 
     def _get_status(self, process: Tool.Process) -> Tool.Status:
-        if process.exit_status == 0 and self._FINDING_PATTERN.search(
-            process.plain_stderr
-        ):
-            return self.Status.Findings
+        # Without '-Werror', it exits with status 0 despite findings and with 1 if it
+        # fails.
+        if process.exit_status != 0:
+            return self.Status.Failed
 
-        return super()._get_status(process)
+        return (
+            self.Status.Findings
+            if self._FINDING_PATTERN.search(process.plain_stderr)
+            else self.Status.Passed
+        )
 
     def _create_diff(self, filename: str, repository: Repository) -> Tool.Result:
         process = self._run(["--", filename], repository.root)

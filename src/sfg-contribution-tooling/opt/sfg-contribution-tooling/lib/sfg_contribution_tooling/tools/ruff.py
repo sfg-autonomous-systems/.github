@@ -32,7 +32,6 @@ class Ruff(Tool):
     )
     # Makes ruff write its output to a file, even into the repository.
     _ENVIRONMENT_VARIABLES: ClassVar[dict[str, str | None]] = {"RUFF_OUTPUT_FILE": None}
-    _NO_FILES_MESSAGE = "No Python files found"
 
     def check(
         self,
@@ -151,6 +150,10 @@ class Ruff(Tool):
         return re.search(r"\bFixed \d+ error", process.plain_stdout) is not None
 
     def _get_status(self, process: Tool.Process) -> Tool.Status:
+        # Happens if the configuration file excludes all passed files.
+        if process.exit_status == 0 and "No Python files found" in process.plain_stderr:
+            return self.Status.NoFiles
+
         # The formatter exits with the same status for a file it cannot parse as for an
         # invalid configuration file.
         if (

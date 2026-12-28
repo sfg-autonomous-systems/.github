@@ -19,11 +19,17 @@ class Ty(Tool):
     _SUPPORTED_FILE_TYPES = Tool.SupportedFileTypes(
         suffixes=(".ipynb", ".py", ".pyi"), interpreters=("python",)
     )
-    _NO_FILES_MESSAGE = "No python files found"
     _MAX_FILES = 5000
 
     def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
         return ["check", "--force-exclude", "--no-progress", "--color", options.color]
+
+    def _get_status(self, process: Tool.Process) -> Tool.Status:
+        # Happens if the configuration file excludes all passed files.
+        if process.exit_status == 0 and "No python files found" in process.plain_stderr:
+            return self.Status.NoFiles
+
+        return super()._get_status(process)
 
     def _create_result(self, process: Tool.Process) -> Tool.Result:
         result = super()._create_result(process)

@@ -37,10 +37,6 @@ class Rumdl(Tool):
         ),
     )
 
-    # Happens for a single file next to a configuration file that excludes it, which
-    # rumdl only applies to that file alone.
-    _NO_FILES_MESSAGE = "No markdown files left to check"
-
     def fix_text(
         self, text: str, rules: list[str], options: list[str] | None = None
     ) -> str:
@@ -123,6 +119,17 @@ class Rumdl(Tool):
     def _names_fixed_files(self, process: Tool.Process) -> bool:
         # Not in all output formats, such as the one for GitHub.
         return re.search(r"^Fixed: ", process.plain_stdout, re.MULTILINE) is not None
+
+    def _get_status(self, process: Tool.Process) -> Tool.Status:
+        # Happens for a single file next to a configuration file that excludes it, which
+        # rumdl only applies to that file alone.
+        if (
+            process.exit_status == 0
+            and "No markdown files left to check" in process.plain_stderr
+        ):
+            return self.Status.NoFiles
+
+        return super()._get_status(process)
 
     @staticmethod
     def _get_text_args(rules: list[str], options: list[str]) -> list[str]:

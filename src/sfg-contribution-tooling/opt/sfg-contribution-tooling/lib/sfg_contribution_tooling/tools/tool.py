@@ -136,11 +136,6 @@ class Tool(abc.ABC):
     # Matches no files by default, for tools that find theirs in another way.
     _SUPPORTED_FILE_TYPES: ClassVar[SupportedFileTypes] = SupportedFileTypes()
 
-    # What the exit statuses of the tool stand for. All others are failures.
-    _STATUSES: ClassVar[dict[int, Status]] = {0: Status.Passed, 1: Status.Findings}
-    # Printed with exit status 0 if the configuration file excludes all passed files.
-    _NO_FILES_MESSAGE: ClassVar[str | None] = None
-
     # The environment variables to set for the tool, or to hide from it if the value is
     # 'None'. Those for colors are always handled.
     _ENVIRONMENT_VARIABLES: ClassVar[dict[str, str | None]] = {}
@@ -309,14 +304,10 @@ class Tool(abc.ABC):
         return str(filepath)
 
     def _get_status(self, process: Process) -> Status:
-        if (
-            process.exit_status == 0
-            and self._NO_FILES_MESSAGE is not None
-            and self._NO_FILES_MESSAGE in process.plain_stderr
-        ):
-            return self.Status.NoFiles
+        if process.exit_status == 0:
+            return self.Status.Passed
 
-        return self._STATUSES.get(process.exit_status, self.Status.Failed)
+        return self.Status.Findings if process.exit_status == 1 else self.Status.Failed
 
     def _create_result(self, process: Process) -> Result:
         status = self._get_status(process)

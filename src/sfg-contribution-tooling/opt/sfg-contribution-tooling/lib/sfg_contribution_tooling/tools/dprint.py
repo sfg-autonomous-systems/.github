@@ -40,11 +40,6 @@ class Dprint(Tool):
         ),
         filenames=("dockerfile",),
     )
-    _STATUSES: ClassVar[dict[int, Tool.Status]] = {
-        **Tool._STATUSES,
-        14: Tool.Status.NoFiles,
-        20: Tool.Status.Findings,
-    }
     _MAX_FILES = 1000
     # Git already selected the files. Otherwise, it would also leave out ignored files
     # that are committed or passed.
@@ -141,6 +136,14 @@ class Dprint(Tool):
             or "Error initializing" in process.plain_stderr
         ):
             return self.Status.Failed
+
+        # The configuration file excludes all passed files.
+        if process.exit_status == 14:
+            return self.Status.NoFiles
+
+        # Files are not formatted.
+        if process.exit_status == 20:
+            return self.Status.Findings
 
         return super()._get_status(process)
 

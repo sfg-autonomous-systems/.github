@@ -24,12 +24,6 @@ class Gersemi(Tool):
         suffixes=(".cmake", ".cmake.in"),
         filenames=("cmakelists.txt", "cmakelists.txt.in"),
     )
-    # An invalid configuration file has status 1 as well, but finding the files already
-    # fails for it. Status 123 stands for a syntax error.
-    _STATUSES: ClassVar[dict[int, Tool.Status]] = {
-        **Tool._STATUSES,
-        123: Tool.Status.Findings,
-    }
     # In other locales, it fails to print the names of files that are not valid UTF-8.
     _ENVIRONMENT_VARIABLES: ClassVar[dict[str, str | None]] = {"LC_ALL": "C.UTF-8"}
     # Without definitions, it warns about every command of a package, such as those of
@@ -105,6 +99,15 @@ class Gersemi(Tool):
             *self._WARNING_ARGS,
             *(["--diff"] if options.diff else []),
         ]
+
+    def _get_status(self, process: Tool.Process) -> Tool.Status:
+        # Stands for a syntax error.
+        if process.exit_status == 123:
+            return self.Status.Findings
+
+        # An invalid configuration file has status 1 like findings, but finding the
+        # files already fails for it.
+        return super()._get_status(process)
 
     def _validate_configuration(
         self, filepaths: list[Path], repository: Repository
