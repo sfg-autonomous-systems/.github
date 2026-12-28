@@ -43,6 +43,16 @@ class Tool(abc.ABC):
         Failed = "failed"
 
     @dataclass(frozen=True)
+    class SupportedFileTypes:
+        """The files of a tool, recognized by their names or the shebangs of scripts."""
+
+        # The ends of the names and the whole names, both in lowercase.
+        suffixes: tuple[str, ...] = ()
+        filenames: tuple[str, ...] = ()
+        # The interpreters in the shebangs of scripts without a suffix.
+        interpreters: tuple[str, ...] = ()
+
+    @dataclass(frozen=True)
     class Options:
         """The options of the check command that change how the tools are called."""
 
@@ -123,11 +133,8 @@ class Tool(abc.ABC):
     # Whether a fix changes files, instead of only reporting the findings.
     CAN_FIX: ClassVar[bool] = True
 
-    # The files of the tool: the ends of their names and their whole names, both in
-    # lowercase, and the interpreters in the shebangs of scripts without a suffix.
-    _SUFFIXES: ClassVar[tuple[str, ...]] = ()
-    _FILENAMES: ClassVar[frozenset[str]] = frozenset()
-    _INTERPRETERS: ClassVar[frozenset[str]] = frozenset()
+    # Matches no files by default, for tools that find theirs in another way.
+    _SUPPORTED_FILE_TYPES: ClassVar[SupportedFileTypes] = SupportedFileTypes()
 
     # What the exit statuses of the tool stand for. All others are failures.
     _STATUSES: ClassVar[dict[int, Status]] = {0: Status.Passed, 1: Status.Findings}
@@ -268,13 +275,13 @@ class Tool(abc.ABC):
     def _is_supported(self, filepath: Path, repository: Repository) -> bool:
         name = filepath.name.lower()
         return (
-            name.endswith(self._SUFFIXES)
-            or name in self._FILENAMES
+            name.endswith(self._SUPPORTED_FILE_TYPES.suffixes)
+            or name in self._SUPPORTED_FILE_TYPES.filenames
             or (
-                bool(self._INTERPRETERS)
+                bool(self._SUPPORTED_FILE_TYPES.interpreters)
                 and not filepath.suffix
-                and not self._INTERPRETERS.isdisjoint(
-                    self._read_shebang(repository.root / filepath)
+                and not self._read_shebang(repository.root / filepath).isdisjoint(
+                    self._SUPPORTED_FILE_TYPES.interpreters
                 )
             )
         )

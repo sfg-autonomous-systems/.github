@@ -27,8 +27,9 @@ class Ruff(Tool):
         _FORMAT: frozenset({Tool.Scope.Format}),
     }
 
-    _SUFFIXES = (".ipynb", ".py", ".pyi")
-    _INTERPRETERS = frozenset({"python"})
+    _SUPPORTED_FILE_TYPES = Tool.SupportedFileTypes(
+        suffixes=(".ipynb", ".py", ".pyi"), interpreters=("python",)
+    )
     # Makes ruff write its output to a file, even into the repository.
     _ENVIRONMENT_VARIABLES: ClassVar[dict[str, str | None]] = {"RUFF_OUTPUT_FILE": None}
     _NO_FILES_MESSAGE = "No Python files found"

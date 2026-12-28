@@ -16,8 +16,9 @@ class Ty(Tool):
     # that are needed.
     CAN_FIX = False
 
-    _SUFFIXES = (".ipynb", ".py", ".pyi")
-    _INTERPRETERS = frozenset({"python"})
+    _SUPPORTED_FILE_TYPES = Tool.SupportedFileTypes(
+        suffixes=(".ipynb", ".py", ".pyi"), interpreters=("python",)
+    )
     _NO_FILES_MESSAGE = "No python files found"
     _MAX_FILES = 5000
 

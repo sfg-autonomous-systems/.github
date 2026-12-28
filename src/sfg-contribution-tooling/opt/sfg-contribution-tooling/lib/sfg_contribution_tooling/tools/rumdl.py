@@ -24,15 +24,17 @@ class Rumdl(Tool):
     }
 
     # Only used for passed files that git ignores, as rumdl finds all others itself.
-    _SUFFIXES = (
-        ".markdown",
-        ".md",
-        ".mdown",
-        ".mdx",
-        ".mkd",
-        ".mkdn",
-        ".qmd",
-        ".rmd",
+    _SUPPORTED_FILE_TYPES = Tool.SupportedFileTypes(
+        suffixes=(
+            ".markdown",
+            ".md",
+            ".mdown",
+            ".mdx",
+            ".mkd",
+            ".mkdn",
+            ".qmd",
+            ".rmd",
+        ),
     )
 
     # Happens for a single file next to a configuration file that excludes it, which

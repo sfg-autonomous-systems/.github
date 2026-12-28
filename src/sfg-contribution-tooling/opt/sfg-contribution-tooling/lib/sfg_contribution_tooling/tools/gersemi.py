@@ -20,8 +20,10 @@ class Gersemi(Tool):
         NAME: frozenset({Tool.Scope.Format})
     }
 
-    _SUFFIXES = (".cmake", ".cmake.in")
-    _FILENAMES = frozenset({"cmakelists.txt", "cmakelists.txt.in"})
+    _SUPPORTED_FILE_TYPES = Tool.SupportedFileTypes(
+        suffixes=(".cmake", ".cmake.in"),
+        filenames=("cmakelists.txt", "cmakelists.txt.in"),
+    )
     # An invalid configuration file has status 1 as well, but finding the files already
     # fails for it. Status 123 stands for a syntax error.
     _STATUSES: ClassVar[dict[int, Tool.Status]] = {

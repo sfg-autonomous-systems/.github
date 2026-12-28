@@ -19,7 +19,7 @@ class Actionlint(Tool):
     }
     CAN_FIX = False
 
-    _SUFFIXES = (".yaml", ".yml")
+    _SUPPORTED_FILE_TYPES = Tool.SupportedFileTypes(suffixes=(".yaml", ".yml"))
     _WORKFLOW_DIRECTORY: ClassVar[Path] = Path(".github") / "workflows"
 
     def _is_supported(self, filepath: Path, repository: Repository) -> bool:

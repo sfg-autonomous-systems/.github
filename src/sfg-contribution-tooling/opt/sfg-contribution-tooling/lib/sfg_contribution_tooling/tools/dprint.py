@@ -22,22 +22,24 @@ class Dprint(Tool):
     }
 
     # The files of the shipped configuration file.
-    _SUFFIXES = (
-        ".dockerfile",
-        ".json",
-        ".jsonc",
-        ".launch",
-        ".sdf",
-        ".srdf",
-        ".toml",
-        ".urdf",
-        ".world",
-        ".xacro",
-        ".xml",
-        ".yaml",
-        ".yml",
+    _SUPPORTED_FILE_TYPES = Tool.SupportedFileTypes(
+        suffixes=(
+            ".dockerfile",
+            ".json",
+            ".jsonc",
+            ".launch",
+            ".sdf",
+            ".srdf",
+            ".toml",
+            ".urdf",
+            ".world",
+            ".xacro",
+            ".xml",
+            ".yaml",
+            ".yml",
+        ),
+        filenames=("dockerfile",),
     )
-    _FILENAMES = frozenset({"dockerfile"})
     _STATUSES: ClassVar[dict[int, Tool.Status]] = {
         **Tool._STATUSES,
         14: Tool.Status.NoFiles,
