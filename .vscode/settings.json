@@ -3,6 +3,37 @@
     "files.exclude": {
         "**/.mypy_cache": true,
         "**/.ruff_cache": true,
-        "**/__pycache__": true
+        "**/__pycache__": true,
+        "**/.rumdl_cache": true
+    },
+    "customLocalFormatters.formatters": [
+        {
+            "command": "/opt/sfg-contribution-tooling/bin/dprint fmt --stdin '${file}'",
+            "languages": ["json", "jsonc"]
+        },
+        {
+            "command": "/opt/sfg-contribution-tooling/bin/dprint fmt --stdin '${file}'",
+            "languages": ["toml"]
+        }
+    ],
+    "[json][jsonc]": {
+        "editor.defaultFormatter": "jkillian.custom-local-formatters"
+    },
+    "[toml]": {
+        "editor.defaultFormatter": "jkillian.custom-local-formatters"
+    },
+    "rumdl.server.path": "/opt/sfg-contribution-tooling/bin/rumdl",
+    "[markdown]": {
+        "editor.defaultFormatter": "rvben.rumdl"
+    },
+    "python.languageServer": "Pylance",
+    "ruff.path": ["/opt/sfg-contribution-tooling/bin/ruff"],
+    "ty.path": ["/opt/sfg-contribution-tooling/bin/ty"],
+    "ty.disableLanguageServices": true,
+    "[python]": {
+        "editor.defaultFormatter": "charliermarsh.ruff",
+        "editor.codeActionsOnSave": {
+            "source.organizeImports.ruff": "explicit"
+        }
     }
 }
