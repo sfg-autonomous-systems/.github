@@ -29,7 +29,7 @@ class Gersemi(Tool):
         123: Tool.Status.Findings,
     }
     # In other locales, it fails to print the names of files that are not valid UTF-8.
-    _ADDED_VARIABLES: ClassVar[dict[str, str]] = {"LC_ALL": "C.UTF-8"}
+    _ENVIRONMENT_VARIABLES: ClassVar[dict[str, str | None]] = {"LC_ALL": "C.UTF-8"}
     # Without definitions, it warns about every command of a package, such as those of
     # ament, even if nothing is left to format.
     _WARNING_ARGS: ClassVar[list[str]] = ["--no-warn-about-unknown-commands"]

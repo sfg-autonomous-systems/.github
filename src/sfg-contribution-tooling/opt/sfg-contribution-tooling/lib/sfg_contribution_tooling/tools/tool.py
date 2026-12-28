@@ -134,10 +134,9 @@ class Tool(abc.ABC):
     # Printed with exit status 0 if the configuration file excludes all passed files.
     _NO_FILES_MESSAGE: ClassVar[str | None] = None
 
-    # The environment variables to hide from the tool, besides those for colors.
-    _REMOVED_VARIABLES: ClassVar[tuple[str, ...]] = ()
-    # The environment variables to set for the tool.
-    _ADDED_VARIABLES: ClassVar[dict[str, str]] = {}
+    # The environment variables to set for the tool, or to hide from it if the value is
+    # 'None'. Those for colors are always handled.
+    _ENVIRONMENT_VARIABLES: ClassVar[dict[str, str | None]] = {}
 
     # Limits the arguments of one call, as Linux allows about 2 MB including the
     # environment.
@@ -339,22 +338,20 @@ class Tool(abc.ABC):
         Raises:
             Error: If the tool cannot be run.
         """
-        removed_variables = (
-            "NO_COLOR",
-            "FORCE_COLOR",
-            "CLICOLOR",
-            "CLICOLOR_FORCE",
-            *self._REMOVED_VARIABLES,
-        )
-        environment = {
-            name: value
-            for name, value in os.environ.items()
-            if name not in removed_variables
+        variables = {
+            **os.environ,
+            "NO_COLOR": None,
+            "FORCE_COLOR": None,
+            "CLICOLOR": None,
+            "CLICOLOR_FORCE": None,
+            # The output is captured, so the tools cannot see whether it ends up in a
+            # terminal.
+            "FORCE_COLOR" if has_colors else "NO_COLOR": "1",
+            **self._ENVIRONMENT_VARIABLES,
         }
-        # The output is captured, so the tools cannot see whether it ends up in a
-        # terminal.
-        environment["FORCE_COLOR" if has_colors else "NO_COLOR"] = "1"
-        environment.update(self._ADDED_VARIABLES)
+        environment = {
+            name: value for name, value in variables.items() if value is not None
+        }
 
         try:
             result = subprocess.run(

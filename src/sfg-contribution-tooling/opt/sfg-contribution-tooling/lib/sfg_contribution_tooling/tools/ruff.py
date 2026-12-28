@@ -30,7 +30,7 @@ class Ruff(Tool):
     _SUFFIXES = (".ipynb", ".py", ".pyi")
     _INTERPRETERS = frozenset({"python"})
     # Makes ruff write its output to a file, even into the repository.
-    _REMOVED_VARIABLES = ("RUFF_OUTPUT_FILE",)
+    _ENVIRONMENT_VARIABLES: ClassVar[dict[str, str | None]] = {"RUFF_OUTPUT_FILE": None}
     _NO_FILES_MESSAGE = "No Python files found"
 
     def check(
