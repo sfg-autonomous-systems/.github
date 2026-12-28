@@ -11,6 +11,7 @@ from sfg_contribution_tooling.tools.tool import Tool
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from sfg_contribution_tooling.binary import Binary
     from sfg_contribution_tooling.repository import Repository
 
 
@@ -51,7 +52,7 @@ class Ruff(Tool):
         ):
             diff = self.Result.combine(
                 self._create_result(process)
-                for process in self._run_on_files(
+                for process in self._run(
                     [
                         "check",
                         "--no-unsafe-fixes",
@@ -76,7 +77,7 @@ class Ruff(Tool):
             for path in repository.excluded_paths
             for argument in ("--extend-exclude", self._create_pattern(str(path)))
         ]
-        process = self._run_search(
+        process = self._binary.run(
             [
                 "check",
                 "--show-files",
@@ -87,8 +88,8 @@ class Ruff(Tool):
                 "--",
                 ".",
             ],
-            repository,
-            (0, 2),
+            directory=repository.root,
+            allowed_statuses=(0, 2),
         )
 
         if process.exit_status == 2:
@@ -145,11 +146,11 @@ class Ruff(Tool):
 
         return [*args, *self._get_common_args(options)]
 
-    def _names_fixed_files(self, process: Tool.Process) -> bool:
+    def _names_fixed_files(self, process: Binary.Process) -> bool:
         # The linter lists its fixes by file, but not in all output formats.
         return re.search(r"\bFixed \d+ error", process.plain_stdout) is not None
 
-    def _get_status(self, process: Tool.Process) -> Tool.Status:
+    def _get_status(self, process: Binary.Process) -> Tool.Status:
         # Happens if the configuration file excludes all passed files.
         if process.exit_status == 0 and "No Python files found" in process.plain_stderr:
             return self.Status.NoFiles
@@ -168,7 +169,7 @@ class Ruff(Tool):
 
         return super()._get_status(process)
 
-    def _create_result(self, process: Tool.Process) -> Tool.Result:
+    def _create_result(self, process: Binary.Process) -> Tool.Result:
         if process.exit_status == 0:
             # With '--diff', the formatter prints its summary to stderr, where it would
             # count as a warning.

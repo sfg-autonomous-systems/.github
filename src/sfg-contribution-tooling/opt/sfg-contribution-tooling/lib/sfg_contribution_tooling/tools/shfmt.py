@@ -8,6 +8,7 @@ from sfg_contribution_tooling.errors import Error
 from sfg_contribution_tooling.tools.tool import Tool
 
 if TYPE_CHECKING:
+    from sfg_contribution_tooling.binary import Binary
     from sfg_contribution_tooling.repository import Repository
 
 
@@ -22,7 +23,7 @@ class Shfmt(Tool):
     def _list_files(self, repository: Repository) -> list[Path]:
         scripts: list[Path] = []
 
-        for process in self._run_on_files(
+        for process in self._run(
             # Separates the names by null characters, as they can contain newlines.
             ["--apply-ignore", "--find=0"],
             sorted(repository.filepaths),
@@ -41,7 +42,7 @@ class Shfmt(Tool):
 
         return ["--apply-ignore", "--diff" if options.diff else "--list"]
 
-    def _get_status(self, process: Tool.Process) -> Tool.Status:
+    def _get_status(self, process: Binary.Process) -> Tool.Status:
         # The status is the same if a file cannot be read or written. Only syntax errors
         # name a line and column.
         if process.exit_status == 1 and not all(

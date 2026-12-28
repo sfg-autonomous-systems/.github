@@ -4,9 +4,9 @@ import os
 import sys
 from typing import TYPE_CHECKING, Any
 
-from sfg_contribution_tooling import files, jsonc
+from sfg_contribution_tooling import constants, files, jsonc
+from sfg_contribution_tooling.binary import Binary
 from sfg_contribution_tooling.errors import Error, UnexpectedTypeError
-from sfg_contribution_tooling.tools.dprint import Dprint
 from sfg_contribution_tooling.vscode.file_kind import FileKind
 from sfg_contribution_tooling.vscode.merge_strategy import MergeStrategy
 
@@ -253,9 +253,24 @@ class VsCodeFile:
             Error: If dprint cannot be run or fails.
         """
         try:
-            return Dprint().format_text(text, self.filepath.name)
+            process = Binary("dprint").run(
+                [
+                    "fmt",
+                    "--stdin",
+                    # Pass the filename to tell dprint which plugin to use. Not the
+                    # whole path, as dprint would then apply the includes and excludes
+                    # of the configuration file.
+                    self.filepath.name,
+                    "--config",
+                    str(constants.CONFIG_DIRECTORY / "dprint.jsonc"),
+                ],
+                text=text,
+                allowed_statuses=(0,),
+            )
         except Error as error:
             raise Error(f"{os.path.relpath(self.filepath)}: {error}") from None
+
+        return process.stdout
 
     @staticmethod
     def _find_missing_extensions(

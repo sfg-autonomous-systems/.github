@@ -11,6 +11,7 @@ from sfg_contribution_tooling.tools.tool import Tool
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from sfg_contribution_tooling.binary import Binary
     from sfg_contribution_tooling.repository import Repository
 
 
@@ -81,7 +82,7 @@ class ClangFormat(Tool):
         has_colors = options.has_colors and not options.diff
         return ["--dry-run", *(["--color"] if has_colors else [])]
 
-    def _get_status(self, process: Tool.Process) -> Tool.Status:
+    def _get_status(self, process: Binary.Process) -> Tool.Status:
         # Without '-Werror', it exits with status 0 despite findings and with 1 if it
         # fails.
         if process.exit_status != 0:
@@ -94,7 +95,7 @@ class ClangFormat(Tool):
         )
 
     def _create_diff(self, filename: str, repository: Repository) -> Tool.Result:
-        process = self._run(["--", filename], repository.root)
+        process = self._binary.run(["--", filename], directory=repository.root)
 
         if process.exit_status != 0:
             return self.Result(self.Status.Failed, process.output)

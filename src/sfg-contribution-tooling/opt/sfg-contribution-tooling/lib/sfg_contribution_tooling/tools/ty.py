@@ -1,8 +1,11 @@
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from sfg_contribution_tooling.tools.tool import Tool
+
+if TYPE_CHECKING:
+    from sfg_contribution_tooling.binary import Binary
 
 
 class Ty(Tool):
@@ -24,14 +27,14 @@ class Ty(Tool):
     def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
         return ["check", "--force-exclude", "--no-progress", "--color", options.color]
 
-    def _get_status(self, process: Tool.Process) -> Tool.Status:
+    def _get_status(self, process: Binary.Process) -> Tool.Status:
         # Happens if the configuration file excludes all passed files.
         if process.exit_status == 0 and "No python files found" in process.plain_stderr:
             return self.Status.NoFiles
 
         return super()._get_status(process)
 
-    def _create_result(self, process: Tool.Process) -> Tool.Result:
+    def _create_result(self, process: Binary.Process) -> Tool.Result:
         result = super()._create_result(process)
 
         # Prints warnings to stdout. They are only findings if the configuration file

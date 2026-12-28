@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import json
 import posixpath
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from sfg_contribution_tooling import constants
+from sfg_contribution_tooling.binary import Binary
 from sfg_contribution_tooling.errors import Error
-from sfg_contribution_tooling.tools.rumdl import Rumdl
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -60,11 +61,11 @@ class DocsRenderer:
             Error: If an omit guard of the topic is not closed or not opened, or if
                 rumdl fails.
         """
-        rumdl = Rumdl()
         text = self._remove_omitted(text)
         # Turns reference links, autolinks and bare URLs into inline links, so that
         # only those are left to rewrite.
-        text = rumdl.fix_text(
+        text = self._run_rumdl(
+            ["fmt"],
             text,
             ["MD034", "MD054"],
             [
@@ -77,13 +78,13 @@ class DocsRenderer:
         # With inline links forbidden as well, rumdl reports the range of each.
         text = self._rewrite_links(
             text,
-            rumdl.check_text(
+            self._find_warnings(
                 text, ["MD054"], ["MD054.inline=false", "MD054.url-inline=false"]
             ),
         )
         # Only checked now, as rumdl takes link text like [CMake] for a use of the
         # definition [cmake].
-        unused_definitions = rumdl.check_text(text, ["MD053"])
+        unused_definitions = self._find_warnings(text, ["MD053"], [])
         text = DocsRenderer._remove_lines(
             text, {warning["line"] for warning in unused_definitions}
         )
@@ -96,7 +97,7 @@ class DocsRenderer:
             rules.append("MD013")
             options += [f"MD013.line-length={width}", "MD013.reflow=true"]
 
-        return rumdl.fix_text(text, rules, options)
+        return self._run_rumdl(["fmt"], text, rules, options)
 
     def _remove_omitted(self, text: str) -> str:
         kept: list[str] = []
@@ -214,6 +215,37 @@ class DocsRenderer:
 
         url = f"{constants.REPOSITORY_URL}/{repository_path}"
         return f"{url}#{fragment}" if fragment else url
+
+    @staticmethod
+    def _run_rumdl(
+        args: list[str],
+        text: str,
+        rules: list[str],
+        options: list[str],
+        allowed_statuses: tuple[int, ...] = (0,),
+    ) -> str:
+        """Run rumdl on text with only some rules, without a configuration file."""
+        process = Binary("rumdl").run(
+            [
+                *args,
+                "--stdin",
+                "--no-config",
+                "--enable",
+                ",".join(rules),
+                *(argument for option in options for argument in ("--config", option)),
+            ],
+            text=text,
+            allowed_statuses=allowed_statuses,
+        )
+        return process.stdout
+
+    @staticmethod
+    def _find_warnings(
+        text: str, rules: list[str], options: list[str]
+    ) -> list[dict[str, Any]]:
+        args = ["check", "--output-format", "json"]
+        # Exits with status 1 if it reports anything.
+        return json.loads(DocsRenderer._run_rumdl(args, text, rules, options, (0, 1)))
 
     @staticmethod
     def _strip_title(destination: str) -> str:

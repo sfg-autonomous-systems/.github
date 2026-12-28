@@ -4,14 +4,13 @@ import abc
 import enum
 import os
 import re
-import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 from sfg_contribution_tooling import constants, files
-from sfg_contribution_tooling.errors import Error
+from sfg_contribution_tooling.binary import Binary
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
@@ -20,7 +19,7 @@ if TYPE_CHECKING:
 
 
 class Tool(abc.ABC):
-    """A packaged tool, run on a repository or on text.
+    """A packaged tool that checks the files of a repository.
 
     The tools run in the repository root, so that each finds its own configuration file
     and prints paths relative to it.
@@ -97,35 +96,6 @@ class Tool(abc.ABC):
                 "".join(result.output for result in results),
             )
 
-    @dataclass(frozen=True)
-    class Process:
-        """A finished process of a tool."""
-
-        exit_status: int
-        stdout: str
-        stderr: str
-
-        # The escape sequences of colors and of the links some tools print with them.
-        _ESCAPE_SEQUENCE: ClassVar[re.Pattern[str]] = re.compile(
-            r"\x1b\[[0-9;]*[A-Za-z]|\x1b\]8;[^\x1b\x07]*(?:\x1b\\|\x07)"
-        )
-
-        @property
-        def output(self) -> str:
-            return "".join(
-                text if text.endswith("\n") else f"{text}\n"
-                for text in (self.stdout.strip("\n"), self.stderr.strip("\n"))
-                if text.strip()
-            )
-
-        @property
-        def plain_stdout(self) -> str:
-            return self._ESCAPE_SEQUENCE.sub("", self.stdout)
-
-        @property
-        def plain_stderr(self) -> str:
-            return self._ESCAPE_SEQUENCE.sub("", self.stderr)
-
     NAME: ClassVar[str]
     # The commands of the tool that run one after another, by their name in the output,
     # with the scopes they belong to.
@@ -144,9 +114,8 @@ class Tool(abc.ABC):
     # for the others, as some only check references between files of the same call.
     _MAX_FILES_PER_CALL: ClassVar[int] = sys.maxsize
 
-    @property
-    def binary(self) -> Path:
-        return constants.BINARY_DIRECTORY / self.NAME
+    def __init__(self) -> None:
+        self._binary = Binary(self.NAME, self._ENVIRONMENT_VARIABLES)
 
     def find_files(self, repository: Repository) -> list[Path]:
         """Find the files to run the tool on.
@@ -206,7 +175,7 @@ class Tool(abc.ABC):
             for filepath in fixable_filepaths
         }
         processes = list(
-            self._run_on_files(
+            self._run(
                 self._get_check_args(command, options),
                 filepaths,
                 repository,
@@ -293,7 +262,7 @@ class Tool(abc.ABC):
         """
         return filepaths
 
-    def _names_fixed_files(self, process: Process) -> bool:
+    def _names_fixed_files(self, process: Binary.Process) -> bool:
         """Check whether the output of a fix already names the files it changed."""
         return False
 
@@ -301,13 +270,13 @@ class Tool(abc.ABC):
         """Create the argument that passes a file to the tool."""
         return str(filepath)
 
-    def _get_status(self, process: Process) -> Status:
+    def _get_status(self, process: Binary.Process) -> Status:
         if process.exit_status == 0:
             return self.Status.Passed
 
         return self.Status.Findings if process.exit_status == 1 else self.Status.Failed
 
-    def _create_result(self, process: Process) -> Result:
+    def _create_result(self, process: Binary.Process) -> Result:
         status = self._get_status(process)
 
         # Without findings, the output is only worth showing if there are warnings.
@@ -319,91 +288,13 @@ class Tool(abc.ABC):
         return self.Result(status, process.output)
 
     def _run(
-        self, args: list[str], directory: Path, *, has_colors: bool = False
-    ) -> Process:
-        """Run the tool in a directory.
-
-        Args:
-            args: Arguments of the tool.
-            directory: Directory to run the tool in.
-            has_colors: Whether the output is colored.
-
-        Returns:
-            The finished process.
-
-        Raises:
-            Error: If the tool cannot be run.
-        """
-        variables = {
-            **os.environ,
-            "NO_COLOR": None,
-            "FORCE_COLOR": None,
-            "CLICOLOR": None,
-            "CLICOLOR_FORCE": None,
-            # The output is captured, so the tools cannot see whether it ends up in a
-            # terminal.
-            "FORCE_COLOR" if has_colors else "NO_COLOR": "1",
-            **self._ENVIRONMENT_VARIABLES,
-        }
-        environment = {
-            name: value for name, value in variables.items() if value is not None
-        }
-
-        try:
-            result = subprocess.run(
-                [str(self.binary), *args],
-                cwd=directory,
-                env=environment,
-                stdin=subprocess.DEVNULL,
-                capture_output=True,
-                check=False,
-            )
-        except OSError as error:
-            raise Error(f"{self.binary}: {files.describe_error(error)}") from None
-
-        # Not decoded by 'subprocess', which would also convert the line endings. Keeps
-        # invalid bytes, as the names of files can contain them.
-        return self.Process(
-            result.returncode,
-            result.stdout.decode(errors="surrogateescape"),
-            result.stderr.decode(errors="surrogateescape"),
-        )
-
-    def _run_search(
-        self,
-        args: list[str],
-        repository: Repository,
-        allowed_statuses: tuple[int, ...] = (0,),
-    ) -> Process:
-        """Run the tool to find files or to validate its configuration.
-
-        Args:
-            args: Arguments of the tool.
-            repository: The repository.
-            allowed_statuses: Exit statuses that do not mean the tool failed.
-
-        Returns:
-            The finished process.
-
-        Raises:
-            Error: If the tool cannot be run or fails.
-        """
-        process = self._run(args, repository.root)
-
-        if process.exit_status not in allowed_statuses:
-            # Without the files found so far, if the error is printed separately.
-            raise Error(process.stderr.strip() or process.output.strip())
-
-        return process
-
-    def _run_on_files(
         self,
         args: list[str],
         filepaths: list[Path],
         repository: Repository,
         *,
         has_colors: bool = False,
-    ) -> Iterator[Process]:
+    ) -> Iterator[Binary.Process]:
         """Run the tool on files, several times if there are too many for one call.
 
         Args:
@@ -429,8 +320,10 @@ class Tool(abc.ABC):
                 len(chunk) == self._MAX_FILES_PER_CALL
                 or size + argument_size > constants.MAX_ARGUMENTS_SIZE
             ):
-                yield self._run(
-                    [*args, "--", *chunk], repository.root, has_colors=has_colors
+                yield self._binary.run(
+                    [*args, "--", *chunk],
+                    directory=repository.root,
+                    has_colors=has_colors,
                 )
                 chunk = []
                 size = 0
@@ -439,41 +332,11 @@ class Tool(abc.ABC):
             size += argument_size
 
         if chunk:
-            yield self._run(
-                [*args, "--", *chunk], repository.root, has_colors=has_colors
+            yield self._binary.run(
+                [*args, "--", *chunk],
+                directory=repository.root,
+                has_colors=has_colors,
             )
-
-    def _run_on_text(
-        self, args: list[str], text: str, allowed_statuses: tuple[int, ...] = (0,)
-    ) -> str:
-        """Run the tool on text.
-
-        Args:
-            args: Arguments of the tool.
-            text: Text to pass on stdin.
-            allowed_statuses: Exit statuses that do not mean the tool failed.
-
-        Returns:
-            The output of the tool.
-
-        Raises:
-            Error: If the tool cannot be run or fails.
-        """
-        try:
-            result = subprocess.run(
-                [str(self.binary), *args],
-                input=text,
-                capture_output=True,
-                encoding="utf-8",
-                check=False,
-            )
-        except OSError as error:
-            raise Error(f"{self.binary}: {files.describe_error(error)}") from None
-
-        if result.returncode not in allowed_statuses:
-            raise Error(f"{self.NAME} failed: {result.stderr.strip()}")
-
-        return result.stdout
 
     @staticmethod
     def _read_shebang(filepath: Path) -> set[str]:

@@ -3,13 +3,13 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, ClassVar
 
-from sfg_contribution_tooling import constants
 from sfg_contribution_tooling.errors import Error
 from sfg_contribution_tooling.tools.tool import Tool
 
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from sfg_contribution_tooling.binary import Binary
     from sfg_contribution_tooling.repository import Repository
 
 
@@ -51,32 +51,6 @@ class Dprint(Tool):
         *_FILE_ARGS,
     ]
 
-    def format_text(self, text: str, filename: str) -> str:
-        """Format text with the shipped configuration file.
-
-        Args:
-            text: The text.
-            filename: Name of the file, which selects the plugin. Pass the bare name, as
-                a path could match the includes or excludes of 'dprint.jsonc' and skip
-                the file.
-
-        Returns:
-            The formatted text.
-
-        Raises:
-            Error: If dprint cannot be run or fails.
-        """
-        return self._run_on_text(
-            [
-                "fmt",
-                "--stdin",
-                filename,
-                "--config",
-                str(constants.CONFIG_DIRECTORY / "dprint.jsonc"),
-            ],
-            text,
-        )
-
     def _list_files(self, repository: Repository) -> list[Path]:
         if not repository.filepaths:
             return []
@@ -84,7 +58,9 @@ class Dprint(Tool):
         # The exit status for an invalid configuration file is otherwise the same as for
         # a syntax error. The first run also compiles the plugins, whose messages would
         # look like warnings.
-        process = self._run(["output-resolved-config"], repository.root)
+        process = self._binary.run(
+            ["output-resolved-config"], directory=repository.root
+        )
 
         if process.exit_status != 0:
             # Has no defaults, but that only matters if there is anything to format.
@@ -114,7 +90,7 @@ class Dprint(Tool):
         # order of the output varies.
         return sorted(
             path
-            for process in self._run_on_files(self._LIST_ARGS, filepaths, repository)
+            for process in self._run(self._LIST_ARGS, filepaths, repository)
             for path in self._parse_paths(process.plain_stdout, repository)
         )
 
@@ -129,7 +105,7 @@ class Dprint(Tool):
         # excluded.
         return f"./{path}"
 
-    def _get_status(self, process: Tool.Process) -> Tool.Status:
+    def _get_status(self, process: Binary.Process) -> Tool.Status:
         if process.exit_status == 1 and (
             "Error formatting " not in process.plain_stderr
             # Printed for an invalid configuration file in a subdirectory.

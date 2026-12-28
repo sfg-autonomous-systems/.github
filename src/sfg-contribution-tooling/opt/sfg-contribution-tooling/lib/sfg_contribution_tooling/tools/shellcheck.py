@@ -8,6 +8,7 @@ from sfg_contribution_tooling.tools.tool import Tool
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from sfg_contribution_tooling.binary import Binary
     from sfg_contribution_tooling.repository import Repository
 
 
@@ -36,7 +37,7 @@ class Shellcheck(Tool):
     def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
         return [f"--color={options.color}"]
 
-    def _get_status(self, process: Tool.Process) -> Tool.Status:
+    def _get_status(self, process: Binary.Process) -> Tool.Status:
         # An invalid configuration file is reported like a finding in the script.
         if "SC1134 (error)" in process.plain_stdout:
             return self.Status.Failed

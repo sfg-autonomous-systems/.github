@@ -9,6 +9,7 @@ from sfg_contribution_tooling.errors import Error
 from sfg_contribution_tooling.tools.tool import Tool
 
 if TYPE_CHECKING:
+    from sfg_contribution_tooling.binary import Binary
     from sfg_contribution_tooling.repository import Repository
 
 
@@ -65,7 +66,7 @@ class Gersemi(Tool):
         # Lists the files each configuration applies to as comments. The search also
         # goes through submodules, so an empty configuration file keeps it from reading
         # theirs, which could be invalid.
-        process = self._run_search(
+        process = self._binary.run(
             [
                 "--config",
                 os.devnull,
@@ -75,7 +76,8 @@ class Gersemi(Tool):
                 ".",
                 *hidden_directories,
             ],
-            repository,
+            directory=repository.root,
+            allowed_statuses=(0,),
         )
         found_filepaths = {
             Path(path).relative_to(repository.root)
@@ -100,7 +102,7 @@ class Gersemi(Tool):
             *(["--diff"] if options.diff else []),
         ]
 
-    def _get_status(self, process: Tool.Process) -> Tool.Status:
+    def _get_status(self, process: Binary.Process) -> Tool.Status:
         # Stands for a syntax error.
         if process.exit_status == 123:
             return self.Status.Findings
@@ -124,9 +126,7 @@ class Gersemi(Tool):
             Error: If a configuration file is invalid or one of its extensions cannot be
                 loaded.
         """
-        for process in self._run_on_files(
-            ["--print-config", "verbose"], filepaths, repository
-        ):
+        for process in self._run(["--print-config", "verbose"], filepaths, repository):
             if process.exit_status != 0:
                 raise Error(process.output.strip())
 
