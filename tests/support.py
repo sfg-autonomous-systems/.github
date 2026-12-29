@@ -14,9 +14,9 @@ if TYPE_CHECKING:
     from typing_extensions import override  # pyright: ignore[reportMissingModuleSource]
 else:
     # Not imported from the package, as type checkers cannot find the installed one.
-    _T = TypeVar("_T")
+    _MethodType = TypeVar("_MethodType")
 
-    def override(method: _T) -> _T:
+    def override(method: _MethodType) -> _MethodType:
         """Mark a method as an override, like 'typing.override' in Python 3.12."""
         return method
 
