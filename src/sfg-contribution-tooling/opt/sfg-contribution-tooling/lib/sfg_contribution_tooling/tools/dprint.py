@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, ClassVar
 
+from sfg_contribution_tooling.compatibility import override
 from sfg_contribution_tooling.errors import Error
 from sfg_contribution_tooling.tools.tool import Tool
 
@@ -55,6 +56,7 @@ class Dprint(Tool):
         # any other character.
         return "?" if match[0] == "\\" else f"[{match[0]}]"
 
+    @override
     def _list_files(self, repository: Repository) -> list[Path]:
         if not repository.filepaths:
             return []
@@ -78,6 +80,7 @@ class Dprint(Tool):
         # Its configuration file selects the files, even among passed ones.
         return list(repository.filepaths)
 
+    @override
     def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
         if options.fix:
             return ["fmt", *self._FILE_ARGS]
@@ -87,6 +90,7 @@ class Dprint(Tool):
 
         return self._LIST_ARGS
 
+    @override
     def _find_fixable_files(
         self, filepaths: list[Path], repository: Repository
     ) -> list[Path]:
@@ -98,6 +102,7 @@ class Dprint(Tool):
             for path in self._parse_paths(process.plain_stdout, repository)
         )
 
+    @override
     def _create_argument(self, filepath: Path) -> str:
         path = str(filepath)
 
@@ -109,6 +114,7 @@ class Dprint(Tool):
         # excluded.
         return f"./{path}"
 
+    @override
     def _get_status(self, process: Binary.Process) -> Tool.Status:
         if process.exit_status == 1 and (
             "Error formatting " not in process.plain_stderr

@@ -5,6 +5,7 @@ import json
 import re
 from typing import TYPE_CHECKING, ClassVar
 
+from sfg_contribution_tooling.compatibility import override
 from sfg_contribution_tooling.errors import Error
 from sfg_contribution_tooling.tools.tool import Tool
 
@@ -34,6 +35,7 @@ class Ruff(Tool):
     # Makes ruff write its output to a file, even into the repository.
     _ENVIRONMENT_VARIABLES: ClassVar[dict[str, str | None]] = {"RUFF_OUTPUT_FILE": None}
 
+    @override
     def check(
         self,
         command: str,
@@ -91,6 +93,7 @@ class Ruff(Tool):
             path,
         )
 
+    @override
     def _list_files(self, repository: Repository) -> list[Path]:
         # An invalid configuration file in a submodule would make the search fail.
         exclude_args = [
@@ -146,6 +149,7 @@ class Ruff(Tool):
             ),
         ]
 
+    @override
     def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
         if command == self._FORMAT:
             args = ["format"]
@@ -167,10 +171,12 @@ class Ruff(Tool):
 
         return [*args, *self._get_common_args(options)]
 
+    @override
     def _names_fixed_files(self, process: Binary.Process) -> bool:
         # The linter lists its fixes by file, but not in all output formats.
         return re.search(r"\bFixed \d+ error", process.plain_stdout) is not None
 
+    @override
     def _get_status(self, process: Binary.Process) -> Tool.Status:
         # Happens if the configuration file excludes all passed files.
         if process.exit_status == 0 and "No Python files found" in process.plain_stderr:
@@ -190,6 +196,7 @@ class Ruff(Tool):
 
         return super()._get_status(process)
 
+    @override
     def _create_result(self, process: Binary.Process) -> Tool.Result:
         if process.exit_status == 0:
             # With '--diff', the formatter prints its summary to stderr, where it would

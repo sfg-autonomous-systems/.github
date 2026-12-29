@@ -6,7 +6,7 @@ import json
 import textwrap
 import unittest
 
-from tests.support import CliTestCase
+from tests.support import CliTestCase, override
 
 # Comment markers inside strings must not be mistaken for comments.
 SETTINGS_WITH_COMMENTS = textwrap.dedent("""\
@@ -23,6 +23,7 @@ SETTINGS_WITH_COMMENTS = textwrap.dedent("""\
 
 
 class UpdateTest(CliTestCase):
+    @override
     def setUp(self) -> None:
         super().setUp()
         self.settings_file = self.directory / ".vscode" / "settings.json"

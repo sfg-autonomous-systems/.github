@@ -8,6 +8,18 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from typing import TYPE_CHECKING, TypeVar
+
+if TYPE_CHECKING:
+    from typing_extensions import override  # pyright: ignore[reportMissingModuleSource]
+else:
+    # Not imported from the package, as type checkers cannot find the installed one.
+    _T = TypeVar("_T")
+
+    def override(method: _T) -> _T:
+        """Mark a method as an override, like 'typing.override' in Python 3.12."""
+        return method
+
 
 PROGRAM_NAME = "sfg-contribution-tooling"
 INSTALL_PREFIX = Path("/opt/sfg-contribution-tooling")
@@ -18,6 +30,7 @@ REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 class CliTestCase(unittest.TestCase):
     """Runs the command line interface in a temporary directory of its own."""
 
+    @override
     def setUp(self) -> None:
         temporary_directory = tempfile.TemporaryDirectory()
         self.addCleanup(temporary_directory.cleanup)

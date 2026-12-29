@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
+from sfg_contribution_tooling.compatibility import override
 from sfg_contribution_tooling.tools.tool import Tool
 
 if TYPE_CHECKING:
@@ -37,6 +38,7 @@ class Rumdl(Tool):
         ),
     )
 
+    @override
     def _list_files(self, repository: Repository) -> list[Path]:
         # Has no option that lists the files, but names them in its verbose output. A
         # single rule is enough for that, which keeps it fast.
@@ -53,6 +55,7 @@ class Rumdl(Tool):
             )
         ]
 
+    @override
     def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
         if options.fix:
             # Unlike 'check --fix', 'fmt' ignores the findings that are left.
@@ -66,10 +69,12 @@ class Rumdl(Tool):
         # Outside of git, dprint would check the files of the cache.
         return [*args, "--no-cache", "--color", options.color]
 
+    @override
     def _names_fixed_files(self, process: Binary.Process) -> bool:
         # Not in all output formats, such as the one for GitHub.
         return re.search(r"^Fixed: ", process.plain_stdout, re.MULTILINE) is not None
 
+    @override
     def _get_status(self, process: Binary.Process) -> Tool.Status:
         # Happens for a single file next to a configuration file that excludes it, which
         # rumdl only applies to that file alone.

@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 from sfg_contribution_tooling import constants
+from sfg_contribution_tooling.compatibility import override
 from sfg_contribution_tooling.tools.tool import Tool
 
 if TYPE_CHECKING:
@@ -20,6 +21,7 @@ class Actionlint(Tool):
     _SUPPORTED_FILE_TYPES = Tool.SupportedFileTypes(suffixes=(".yaml", ".yml"))
     _WORKFLOW_DIRECTORY: ClassVar[Path] = Path(".github") / "workflows"
 
+    @override
     def _is_supported(self, filepath: Path, repository: Repository) -> bool:
         if not super()._is_supported(filepath, repository):
             return False
@@ -32,6 +34,7 @@ class Actionlint(Tool):
             and (directory.parents[1] / ".git").exists()
         )
 
+    @override
     def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
         return [
             # Otherwise, it takes the one in 'PATH', if there is any.

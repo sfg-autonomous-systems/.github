@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
+from sfg_contribution_tooling.compatibility import override
 from sfg_contribution_tooling.errors import Error
 from sfg_contribution_tooling.tools.tool import Tool
 
@@ -29,6 +30,7 @@ class Gersemi(Tool):
     # ament, even if nothing is left to format.
     _WARNING_ARGS: ClassVar[list[str]] = ["--no-warn-about-unknown-commands"]
 
+    @override
     def _list_files(self, repository: Repository) -> list[Path]:
         """Let gersemi find the files, so that it applies its ignore files.
 
@@ -89,6 +91,7 @@ class Gersemi(Tool):
         self._validate_configuration(filepaths, repository)
         return filepaths
 
+    @override
     def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
         if options.fix:
             return ["--in-place", *self._WARNING_ARGS]
@@ -100,6 +103,7 @@ class Gersemi(Tool):
             *(["--diff"] if options.diff else []),
         ]
 
+    @override
     def _get_status(self, process: Binary.Process) -> Tool.Status:
         # Stands for a syntax error.
         if process.exit_status == 123:

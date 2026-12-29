@@ -6,6 +6,8 @@ import shutil
 import textwrap
 from typing import ClassVar
 
+from sfg_contribution_tooling.compatibility import override
+
 
 class Command(abc.ABC):
     """A command of the command line interface with its arguments and help."""
@@ -26,6 +28,7 @@ class Command(abc.ABC):
                 prog, width=min(shutil.get_terminal_size().columns - 2, 79)
             )
 
+        @override
         def _split_lines(self, text: str, width: int) -> list[str]:
             # Like argparse, but keeps names such as 'github-actions' on one line.
             text = self._whitespace_matcher.sub(" ", text).strip()

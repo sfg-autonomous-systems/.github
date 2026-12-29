@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, ClassVar
 
+from sfg_contribution_tooling.compatibility import override
 from sfg_contribution_tooling.tools.shfmt import Shfmt
 from sfg_contribution_tooling.tools.tool import Tool
 
@@ -31,6 +32,7 @@ class Shellcheck(Tool):
         shebang = cls._read_shebang(filepath)
         return "zsh" in shebang if shebang else filepath.suffix == ".zsh"
 
+    @override
     def _list_files(self, repository: Repository) -> list[Path]:
         return [
             filepath
@@ -38,9 +40,11 @@ class Shellcheck(Tool):
             if not self._is_zsh(repository.root / filepath)
         ]
 
+    @override
     def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
         return [f"--color={options.color}"]
 
+    @override
     def _get_status(self, process: Binary.Process) -> Tool.Status:
         # An invalid configuration file is reported like a finding in the script.
         if "SC1134 (error)" in process.plain_stdout:

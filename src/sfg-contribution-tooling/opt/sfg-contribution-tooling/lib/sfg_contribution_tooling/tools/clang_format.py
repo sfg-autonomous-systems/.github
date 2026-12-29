@@ -6,6 +6,7 @@ import re
 from typing import TYPE_CHECKING, ClassVar
 
 from sfg_contribution_tooling import files
+from sfg_contribution_tooling.compatibility import override
 from sfg_contribution_tooling.tools.tool import Tool
 
 if TYPE_CHECKING:
@@ -53,6 +54,7 @@ class ClangFormat(Tool):
         r"^(.+?):\d+:\d+: warning: .*\[-Wclang-format-violations\]$", re.MULTILINE
     )
 
+    @override
     def check(
         self,
         command: str,
@@ -77,6 +79,7 @@ class ClangFormat(Tool):
         # Unlike 'splitlines', does not split at form feeds and similar characters.
         return io.StringIO(text, newline="\n").readlines()
 
+    @override
     def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
         if options.fix:
             return ["-i"]
@@ -85,6 +88,7 @@ class ClangFormat(Tool):
         has_colors = options.has_colors and not options.diff
         return ["--dry-run", *(["--color"] if has_colors else [])]
 
+    @override
     def _get_status(self, process: Binary.Process) -> Tool.Status:
         # Without '-Werror', it exits with status 0 despite findings and with 1 if it
         # fails.

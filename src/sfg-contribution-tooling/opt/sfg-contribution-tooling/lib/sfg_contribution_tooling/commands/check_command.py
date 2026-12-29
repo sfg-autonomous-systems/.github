@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 from sfg_contribution_tooling import constants
 from sfg_contribution_tooling.commands.command import Command
+from sfg_contribution_tooling.compatibility import override
 from sfg_contribution_tooling.errors import Error
 from sfg_contribution_tooling.repository import Repository
 from sfg_contribution_tooling.tools import (
@@ -55,6 +56,7 @@ class CheckCommand(Command):
         Actionlint(),
     )
 
+    @override
     def run(self, args: argparse.Namespace) -> int:
         options = Tool.Options(
             scopes=(
@@ -190,6 +192,7 @@ class CheckCommand(Command):
                 "available fixes."
             )
 
+    @override
     def _add_arguments(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
             "paths",

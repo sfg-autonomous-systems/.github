@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from sfg_contribution_tooling import constants
 from sfg_contribution_tooling.commands.command import Command
+from sfg_contribution_tooling.compatibility import override
 from sfg_contribution_tooling.configuration_files import ConfigurationFiles
 from sfg_contribution_tooling.errors import Error
 from sfg_contribution_tooling.vscode.extension_installer import ExtensionInstaller
@@ -44,6 +45,7 @@ class InitCommand(Command):
     def __init__(self, language_setups: LanguageSetups) -> None:
         self._language_setups = language_setups
 
+    @override
     def run(self, args: argparse.Namespace) -> int:
         directory = Path(args.directory)
 
@@ -113,6 +115,7 @@ class InitCommand(Command):
 
         return 1
 
+    @override
     def _add_arguments(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
             "directory",

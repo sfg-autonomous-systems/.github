@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.support import CliTestCase
+from tests.support import CliTestCase, override
 
 # A file with findings for each command of the tools, and the same file without them.
 SAMPLES = {
@@ -55,6 +55,7 @@ GITHUB_OUTPUT_FORMAT = {
 class ToolsTestCase(CliTestCase):
     """Runs the check command in a git repository with the shipped configuration."""
 
+    @override
     def setUp(self) -> None:
         super().setUp()
         self.run_git("init", "--quiet")

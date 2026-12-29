@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from sfg_contribution_tooling import constants
 from sfg_contribution_tooling.commands.command import Command
+from sfg_contribution_tooling.compatibility import override
 
 if TYPE_CHECKING:
     import argparse
@@ -30,6 +31,7 @@ class DocsCommand(Command):
     def __init__(self, docs: Docs) -> None:
         self._docs = docs
 
+    @override
     def run(self, args: argparse.Namespace) -> int:
         # Piped output keeps each paragraph on one line, for agents and pagers.
         width = shutil.get_terminal_size().columns if sys.stdout.isatty() else None
@@ -58,6 +60,7 @@ class DocsCommand(Command):
         print(f"\nPrint a topic with '{constants.PROGRAM_NAME} docs TOPIC'.")
         return 0
 
+    @override
     def _add_arguments(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
             "topic",

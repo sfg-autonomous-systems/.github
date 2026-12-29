@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-from tests.support import INSTALL_PREFIX
+from tests.support import INSTALL_PREFIX, override
 
 # The installed package is not on the module search path, so it is imported from its
 # installation directory.
@@ -39,6 +39,7 @@ def make_setup(settings: dict[str, Any]) -> dict[str, Any]:
 
 
 class LanguageSetupsTest(unittest.TestCase):
+    @override
     def setUp(self) -> None:
         temporary_directory = tempfile.TemporaryDirectory()
         self.addCleanup(temporary_directory.cleanup)
