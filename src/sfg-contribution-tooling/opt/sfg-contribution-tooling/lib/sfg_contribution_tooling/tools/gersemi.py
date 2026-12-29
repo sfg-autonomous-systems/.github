@@ -86,7 +86,7 @@ class Gersemi(Tool):
         filepaths = [
             path
             for path in supported_filepaths
-            if path in found_filepaths or path in repository.ignored_filepaths
+            if path in found_filepaths or path in repository.explicit_ignored_filepaths
         ]
         self._validate_configuration(filepaths, repository)
         return filepaths

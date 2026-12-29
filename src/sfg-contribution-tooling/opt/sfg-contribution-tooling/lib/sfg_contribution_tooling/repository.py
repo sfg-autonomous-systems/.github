@@ -27,11 +27,12 @@ class Repository:
     # The passed directories and filepaths, relative to the root.
     directories: set[Path] = field(default_factory=set)
     explicit_filepaths: set[Path] = field(default_factory=set)
+    # The explicit filepaths that git ignores, even if committed. These are a subset
+    # of the explicit filepaths.
+    explicit_ignored_filepaths: set[Path] = field(default_factory=set)
     # The files in the passed paths, relative to the root. Leaves out symlinks, files
     # that git ignores unless they are passed themselves, and files in submodules.
     filepaths: set[Path] = field(default_factory=set)
-    # The passed files that git ignores, relative to the root, even if committed.
-    ignored_filepaths: set[Path] = field(default_factory=set)
 
     # Set by git when it runs a hook, where they would redirect every git command to the
     # repository of the hook. For example, 'git commit' sets
@@ -162,7 +163,7 @@ class Repository:
         # Lists submodules and other repositories only as directories, which are then
         # left out. Their files do not belong to this repository.
         found_paths = self._list_with_git("--cached", "--others", "--exclude-standard")
-        self.ignored_filepaths = self._find_ignored_files()
+        self.explicit_ignored_filepaths = self._find_explicit_ignored_files()
         self._add_files(
             [
                 *(
@@ -173,11 +174,11 @@ class Repository:
                         path.is_relative_to(directory) for directory in self.directories
                     )
                 ),
-                *self.ignored_filepaths,
+                *self.explicit_ignored_filepaths,
             ]
         )
 
-    def _find_ignored_files(self) -> set[Path]:
+    def _find_explicit_ignored_files(self) -> set[Path]:
         if not self.explicit_filepaths:
             return set()
 

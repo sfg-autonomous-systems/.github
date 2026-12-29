@@ -115,7 +115,7 @@ class Ruff(Tool):
                 if (
                     path.suffix == ".md"
                     and (
-                        path in repository.ignored_filepaths
+                        path in repository.explicit_ignored_filepaths
                         or json.dumps(str(repository.root / path), ensure_ascii=False)
                         in included_paths
                     )

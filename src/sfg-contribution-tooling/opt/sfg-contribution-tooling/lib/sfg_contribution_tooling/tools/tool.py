@@ -128,16 +128,18 @@ class Tool(abc.ABC):
         Raises:
             Error: If the tool searches the files itself and fails.
         """
-        listed = {
-            *self._list_candidate_files(repository),
-            # Left out by the tools that search the files themselves.
-            *(
-                path
-                for path in repository.ignored_filepaths
-                if self._is_supported_file(path, repository)
-            ),
+        candidate_filepaths = set(self._list_candidate_files(repository))
+        # Tools that search the files themselves leave out those that git ignores, but
+        # these were passed explicitly, so they should still be checked.
+        supported_ignored_filepaths = {
+            path
+            for path in repository.explicit_ignored_filepaths
+            if self._is_supported_file(path, repository)
         }
-        return sorted(listed & repository.filepaths)
+        # The candidates can include files outside the passed paths.
+        return sorted(
+            (candidate_filepaths | supported_ignored_filepaths) & repository.filepaths
+        )
 
     def check(
         self,
