@@ -37,10 +37,11 @@ class Actionlint(Tool):
     @override
     def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
         return [
-            # Otherwise, it takes the one in 'PATH', if there is any.
+            # Use our packaged shellcheck. Otherwise, it may take one in 'PATH'.
             "-shellcheck",
             str(constants.BINARY_DIRECTORY / "shellcheck"),
-            # Not packaged, so the findings would depend on the machine.
+            # Don't use pyflakes because it's not packaged, so the findings would depend
+            # on the machine-installed version.
             "-pyflakes=",
             "-color" if options.has_colors else "-no-color",
         ]

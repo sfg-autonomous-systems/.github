@@ -108,8 +108,8 @@ class ClangFormat(Tool):
         lines = [
             line if line.endswith("\n") else f"{line}\n\\ No newline at end of file\n"
             for line in difflib.unified_diff(
-                # Unlike 'splitlines', does not split at form feeds and similar
-                # characters.
+                # We don't use 'splitlines' because that would split at form feeds
+                # and similar characters.
                 io.StringIO(content, newline="\n").readlines(),
                 io.StringIO(process.stdout, newline="\n").readlines(),
                 fromfile=filename,
