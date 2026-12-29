@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, TypeVar
 
 if TYPE_CHECKING:
-    from typing_extensions import override  # pyright: ignore[reportMissingModuleSource]
+    from typing_extensions import override
 else:
     # Not imported from the package, as type checkers cannot find the installed one.
     _MethodType = TypeVar("_MethodType")

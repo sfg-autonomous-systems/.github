@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, TypeVar
 
 if TYPE_CHECKING:
     # Type checkers include the types of this package, so it need not be installed.
-    from typing_extensions import override  # pyright: ignore[reportMissingModuleSource]
+    from typing_extensions import override
 else:
     _MethodType = TypeVar("_MethodType")
 

@@ -26,10 +26,9 @@
     "[markdown]": {
         "editor.defaultFormatter": "rvben.rumdl"
     },
-    "python.languageServer": "Pylance",
+    "python.languageServer": "None",
     "ruff.path": ["/opt/sfg-contribution-tooling/bin/ruff"],
     "ty.path": ["/opt/sfg-contribution-tooling/bin/ty"],
-    "ty.disableLanguageServices": true,
     "[python]": {
         "editor.defaultFormatter": "charliermarsh.ruff",
         "editor.codeActionsOnSave": {
