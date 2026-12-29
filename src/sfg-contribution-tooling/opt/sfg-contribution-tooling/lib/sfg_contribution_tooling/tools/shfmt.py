@@ -16,9 +16,7 @@ class Shfmt(Tool):
     """Formats shell scripts."""
 
     NAME = "shfmt"
-    COMMANDS: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
-        NAME: frozenset({Tool.Scope.Format})
-    }
+    COMMANDS: ClassVar[dict[str, set[Tool.Scope]]] = {NAME: {Tool.Scope.Format}}
 
     def _list_files(self, repository: Repository) -> list[Path]:
         scripts: list[Path] = []

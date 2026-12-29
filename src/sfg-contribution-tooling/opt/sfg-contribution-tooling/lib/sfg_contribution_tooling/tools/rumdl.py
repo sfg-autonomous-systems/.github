@@ -19,8 +19,8 @@ class Rumdl(Tool):
     """
 
     NAME = "rumdl"
-    COMMANDS: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
-        NAME: frozenset({Tool.Scope.Lint, Tool.Scope.Format})
+    COMMANDS: ClassVar[dict[str, set[Tool.Scope]]] = {
+        NAME: {Tool.Scope.Lint, Tool.Scope.Format}
     }
 
     # Only used for passed files that git ignores, as rumdl finds all others itself.

@@ -14,9 +14,7 @@ class Actionlint(Tool):
     """Lints GitHub Actions workflows."""
 
     NAME = "actionlint"
-    COMMANDS: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
-        NAME: frozenset({Tool.Scope.Lint})
-    }
+    COMMANDS: ClassVar[dict[str, set[Tool.Scope]]] = {NAME: {Tool.Scope.Lint}}
     CAN_FIX = False
 
     _SUPPORTED_FILE_TYPES = Tool.SupportedFileTypes(suffixes=(".yaml", ".yml"))

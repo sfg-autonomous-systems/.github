@@ -17,9 +17,7 @@ class Dprint(Tool):
     """Formats Dockerfiles, JSON, TOML, XML and YAML."""
 
     NAME = "dprint"
-    COMMANDS: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
-        NAME: frozenset({Tool.Scope.Format})
-    }
+    COMMANDS: ClassVar[dict[str, set[Tool.Scope]]] = {NAME: {Tool.Scope.Format}}
 
     # The files of the shipped configuration file.
     _SUPPORTED_FILE_TYPES = Tool.SupportedFileTypes(

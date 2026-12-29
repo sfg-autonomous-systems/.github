@@ -12,9 +12,7 @@ class Ty(Tool):
     """Checks the types of Python."""
 
     NAME = "ty"
-    COMMANDS: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
-        NAME: frozenset({Tool.Scope.Lint})
-    }
+    COMMANDS: ClassVar[dict[str, set[Tool.Scope]]] = {NAME: {Tool.Scope.Lint}}
     # Without the dependencies installed, 'ty check --fix' removes 'ty: ignore' comments
     # that are needed.
     CAN_FIX = False

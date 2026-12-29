@@ -58,9 +58,7 @@ class CheckCommand(Command):
     def run(self, args: argparse.Namespace) -> int:
         options = Tool.Options(
             scopes=(
-                frozenset(Tool.Scope)
-                if args.scope is None
-                else frozenset({Tool.Scope(args.scope)})
+                set(Tool.Scope) if args.scope is None else {Tool.Scope(args.scope)}
             ),
             fix=args.fix,
             diff=args.diff,

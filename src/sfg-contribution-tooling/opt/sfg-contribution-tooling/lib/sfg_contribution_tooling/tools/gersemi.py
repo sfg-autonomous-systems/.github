@@ -17,9 +17,7 @@ class Gersemi(Tool):
     """Formats CMake."""
 
     NAME = "gersemi"
-    COMMANDS: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
-        NAME: frozenset({Tool.Scope.Format})
-    }
+    COMMANDS: ClassVar[dict[str, set[Tool.Scope]]] = {NAME: {Tool.Scope.Format}}
 
     _SUPPORTED_FILE_TYPES = Tool.SupportedFileTypes(
         suffixes=(".cmake", ".cmake.in"),

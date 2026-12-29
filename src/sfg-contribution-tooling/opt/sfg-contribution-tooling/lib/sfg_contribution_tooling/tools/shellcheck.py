@@ -20,9 +20,7 @@ class Shellcheck(Tool):
     """
 
     NAME = "shellcheck"
-    COMMANDS: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
-        NAME: frozenset({Tool.Scope.Lint})
-    }
+    COMMANDS: ClassVar[dict[str, set[Tool.Scope]]] = {NAME: {Tool.Scope.Lint}}
     # Its fixes can change behavior, such as quoting a variable that holds several
     # arguments.
     CAN_FIX = False

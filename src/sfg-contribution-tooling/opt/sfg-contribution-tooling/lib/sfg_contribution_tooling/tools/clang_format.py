@@ -19,9 +19,7 @@ class ClangFormat(Tool):
     """Formats C and C++."""
 
     NAME = "clang-format"
-    COMMANDS: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
-        NAME: frozenset({Tool.Scope.Format})
-    }
+    COMMANDS: ClassVar[dict[str, set[Tool.Scope]]] = {NAME: {Tool.Scope.Format}}
 
     # The suffixes of C and C++ in VS Code, without preprocessed files ('.i', '.ii') and
     # files that CMake fills in ('.h.in', '.hpp.in').

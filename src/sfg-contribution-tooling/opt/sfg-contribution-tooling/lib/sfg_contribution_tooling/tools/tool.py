@@ -55,7 +55,7 @@ class Tool(abc.ABC):
     class Options:
         """The options of the check command that change how the tools are called."""
 
-        scopes: frozenset[Tool.Scope]
+        scopes: set[Tool.Scope]
         # Whether to fix files. A tool that cannot fix only checks them.
         fix: bool
         # Whether to show the changes a fix would make.
@@ -99,7 +99,7 @@ class Tool(abc.ABC):
     NAME: ClassVar[str]
     # The commands of the tool that run one after another, by their name in the output,
     # with the scopes they belong to.
-    COMMANDS: ClassVar[dict[str, frozenset[Scope]]]
+    COMMANDS: ClassVar[dict[str, set[Scope]]]
     # Whether a fix changes files, instead of only reporting the findings.
     CAN_FIX: ClassVar[bool] = True
 

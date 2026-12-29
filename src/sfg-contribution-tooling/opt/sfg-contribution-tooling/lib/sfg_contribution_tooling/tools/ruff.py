@@ -23,9 +23,9 @@ class Ruff(Tool):
 
     NAME = "ruff"
     # The formatter runs last, as the fixes of the linter can need formatting.
-    COMMANDS: ClassVar[dict[str, frozenset[Tool.Scope]]] = {
-        _CHECK: frozenset({Tool.Scope.Lint}),
-        _FORMAT: frozenset({Tool.Scope.Format}),
+    COMMANDS: ClassVar[dict[str, set[Tool.Scope]]] = {
+        _CHECK: {Tool.Scope.Lint},
+        _FORMAT: {Tool.Scope.Format},
     }
 
     _SUPPORTED_FILE_TYPES = Tool.SupportedFileTypes(
