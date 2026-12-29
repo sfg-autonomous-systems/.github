@@ -121,11 +121,11 @@ The results are the same as when running the tools directly, with the configurat
 
 To exclude files, such as vendored or generated code, use the mechanism of each tool, as described in its documentation: [`clang-format`](https://clang.llvm.org/docs/ClangFormat.html#clang-format-ignore), [`dprint`](https://dprint.dev/config/#excludes), [`gersemi`](https://github.com/BlankSpruce/gersemi#usage), [`ruff`](https://docs.astral.sh/ruff/settings/#extend-exclude), [`rumdl`](https://rumdl.dev/global-settings/#exclude), [`shfmt`](https://github.com/mvdan/sh/blob/master/cmd/shfmt/shfmt.1.scd), [`ty`](https://docs.astral.sh/ty/reference/configuration/#exclude_1).
 
-`check` differs from the tools in the following:
+`check` differs from the tools in the following aspects:
 
 - Submodules and other repositories inside the repository are skipped unless a path inside one is passed.
 - Symlinks are skipped, except for passed ones to directories.
-- Files that git ignores are skipped unless they are passed themselves. Passing their directory is not enough.
+- Files that git ignores are skipped unless they are passed explicitly.
 - Settings that include or exclude files also apply to passed files. For `ruff` and `rumdl`, only those that exclude files apply if git ignores the file.
 - `ruff` and `ty` also check Python scripts without a suffix, which are found by their shebang.
 - `shellcheck` has no exclusions of its own, so it follows those of `shfmt`.
@@ -133,4 +133,4 @@ To exclude files, such as vendored or generated code, use the mechanism of each 
 - `gersemi` does not warn about commands it does not know.
 - `actionlint` skips workflows in subdirectories of `.github/workflows`, as GitHub does not run them.
 
-Outside of a git repository, such as in a workspace directory with several repositories, the current directory counts as the root. The repositories in it are then checked, without their submodules and the files they ignore.
+Outside of a git repository, such as in a workspace directory with several repositories, the current directory counts as the root. Each repository in it is then checked as described above.
