@@ -8,10 +8,10 @@ import shutil
 import unittest
 from unittest import mock
 
-from tests.tool_samples import SAMPLES, ToolsTestCase
+from tests.support import SAMPLES, CheckTestCase
 
 
-class CheckPathsTest(ToolsTestCase):
+class CheckPathsTest(CheckTestCase):
     def assert_checked(self, *args: str, expected: list[str]) -> None:
         """Assert that every tool checks exactly the samples in some directories.
 
