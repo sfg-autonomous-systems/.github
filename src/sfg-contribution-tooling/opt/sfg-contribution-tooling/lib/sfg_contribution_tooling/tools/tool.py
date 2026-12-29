@@ -202,6 +202,50 @@ class Tool(abc.ABC):
             names + "".join(process.output for process in processes),
         )
 
+    @staticmethod
+    def _read_shebang(filepath: Path) -> set[str]:
+        """Read the names of the programs in the shebang of a script.
+
+        Args:
+            filepath: The path of the file.
+
+        Returns:
+            The names without directories and versions, such as 'env' and 'python'.
+            Empty if there is no shebang or the file cannot be read.
+        """
+        try:
+            with filepath.open("rb") as file:
+                first_line = file.readline(256)
+        except OSError:
+            return set()
+
+        if not first_line.startswith(b"#!"):
+            return set()
+
+        return {
+            word.rpartition("/")[2].rstrip("0123456789.")
+            for word in first_line[2:].decode(errors="replace").split()
+        }
+
+    @staticmethod
+    def _parse_paths(output: str, repository: Repository) -> list[Path]:
+        """Parse the output of a tool that prints one absolute path per line.
+
+        Args:
+            output: The output.
+            repository: The repository the paths are in.
+
+        Returns:
+            The paths, relative to the repository root.
+        """
+        root = os.path.join(repository.root, "")
+        # A path can contain newlines itself.
+        return [
+            Path(path).relative_to(repository.root)
+            for path in re.split(rf"\n(?={re.escape(root)})", output.removesuffix("\n"))
+            if path.startswith(root)
+        ]
+
     @abc.abstractmethod
     def _get_check_args(self, command: str, options: Options) -> list[str]:
         """Get the arguments that check files, or fix them if the options say so.
@@ -337,47 +381,3 @@ class Tool(abc.ABC):
                 directory=repository.root,
                 has_colors=has_colors,
             )
-
-    @staticmethod
-    def _read_shebang(filepath: Path) -> set[str]:
-        """Read the names of the programs in the shebang of a script.
-
-        Args:
-            filepath: The path of the file.
-
-        Returns:
-            The names without directories and versions, such as 'env' and 'python'.
-            Empty if there is no shebang or the file cannot be read.
-        """
-        try:
-            with filepath.open("rb") as file:
-                first_line = file.readline(256)
-        except OSError:
-            return set()
-
-        if not first_line.startswith(b"#!"):
-            return set()
-
-        return {
-            word.rpartition("/")[2].rstrip("0123456789.")
-            for word in first_line[2:].decode(errors="replace").split()
-        }
-
-    @staticmethod
-    def _parse_paths(output: str, repository: Repository) -> list[Path]:
-        """Parse the output of a tool that prints one absolute path per line.
-
-        Args:
-            output: The output.
-            repository: The repository the paths are in.
-
-        Returns:
-            The paths, relative to the repository root.
-        """
-        root = os.path.join(repository.root, "")
-        # A path can contain newlines itself.
-        return [
-            Path(path).relative_to(repository.root)
-            for path in re.split(rf"\n(?={re.escape(root)})", output.removesuffix("\n"))
-            if path.startswith(root)
-        ]

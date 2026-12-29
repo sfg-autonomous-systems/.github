@@ -106,6 +106,60 @@ class Repository:
 
         return list(repositories.values())
 
+    @classmethod
+    @functools.cache
+    def _find_git_root(cls, directory: Path) -> Path | None:
+        """Find the root of the git repository the directory is in.
+
+        Cached, as many of the passed files can be in the same directory.
+
+        Args:
+            directory: The directory.
+
+        Returns:
+            The root, or None if the directory is not in a git repository.
+
+        Raises:
+            Error: If git fails for any other reason, such as a repository owned by
+                another user. Continuing without git would include ignored files and
+                submodules.
+        """
+        result = cls._run_git(directory, ["rev-parse", "--show-toplevel"])
+
+        if result.returncode == 0:
+            return Path(os.fsdecode(result.stdout).removesuffix("\n"))
+
+        message = os.fsdecode(result.stderr).strip()
+
+        # Without the parenthesis, the message is about a broken link to a repository.
+        if re.search(r"not a git repository \(or any", message):
+            return None
+
+        raise Error(f"git failed: {message}")
+
+    @classmethod
+    def _run_git(
+        cls, directory: Path, args: list[str], stdin: bytes = b""
+    ) -> subprocess.CompletedProcess[bytes]:
+        environment = {
+            name: value
+            for name, value in os.environ.items()
+            if name not in cls._GIT_VARIABLES
+        }
+        # The messages are only recognized in English.
+        environment["LC_ALL"] = "C"
+
+        try:
+            return subprocess.run(
+                ["git", "-C", str(directory), *args],
+                env=environment,
+                input=stdin,
+                capture_output=True,
+                check=False,
+            )
+        except OSError as error:
+            raise Error(f"git: {files.describe_error(error)}") from None
+
     def _find_files_with_git(self) -> None:
         # Not limited to the passed paths, as some tools always search the whole
         # repository, so they need all excluded paths.
@@ -197,57 +251,3 @@ class Repository:
             raise Error(f"git failed: {os.fsdecode(result.stderr).strip()}")
 
         return [entry for entry in os.fsdecode(result.stdout).split("\0") if entry]
-
-    @classmethod
-    @functools.cache
-    def _find_git_root(cls, directory: Path) -> Path | None:
-        """Find the root of the git repository the directory is in.
-
-        Cached, as many of the passed files can be in the same directory.
-
-        Args:
-            directory: The directory.
-
-        Returns:
-            The root, or None if the directory is not in a git repository.
-
-        Raises:
-            Error: If git fails for any other reason, such as a repository owned by
-                another user. Continuing without git would include ignored files and
-                submodules.
-        """
-        result = cls._run_git(directory, ["rev-parse", "--show-toplevel"])
-
-        if result.returncode == 0:
-            return Path(os.fsdecode(result.stdout).removesuffix("\n"))
-
-        message = os.fsdecode(result.stderr).strip()
-
-        # Without the parenthesis, the message is about a broken link to a repository.
-        if re.search(r"not a git repository \(or any", message):
-            return None
-
-        raise Error(f"git failed: {message}")
-
-    @classmethod
-    def _run_git(
-        cls, directory: Path, args: list[str], stdin: bytes = b""
-    ) -> subprocess.CompletedProcess[bytes]:
-        environment = {
-            name: value
-            for name, value in os.environ.items()
-            if name not in cls._GIT_VARIABLES
-        }
-        # The messages are only recognized in English.
-        environment["LC_ALL"] = "C"
-
-        try:
-            return subprocess.run(
-                ["git", "-C", str(directory), *args],
-                env=environment,
-                input=stdin,
-                capture_output=True,
-                check=False,
-            )
-        except OSError as error:
-            raise Error(f"git: {files.describe_error(error)}") from None

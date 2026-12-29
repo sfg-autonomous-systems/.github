@@ -27,6 +27,12 @@ class Shellcheck(Tool):
     # arguments.
     CAN_FIX = False
 
+    @classmethod
+    def _is_zsh(cls, filepath: Path) -> bool:
+        # The suffix only counts without a shebang, as for shellcheck.
+        shebang = cls._read_shebang(filepath)
+        return "zsh" in shebang if shebang else filepath.suffix == ".zsh"
+
     def _list_files(self, repository: Repository) -> list[Path]:
         return [
             filepath
@@ -43,9 +49,3 @@ class Shellcheck(Tool):
             return self.Status.Failed
 
         return super()._get_status(process)
-
-    @classmethod
-    def _is_zsh(cls, filepath: Path) -> bool:
-        # The suffix only counts without a shebang, as for shellcheck.
-        shebang = cls._read_shebang(filepath)
-        return "zsh" in shebang if shebang else filepath.suffix == ".zsh"

@@ -99,6 +99,64 @@ class DocsRenderer:
 
         return self._run_rumdl(["fmt"], text, rules, options)
 
+    @staticmethod
+    def _run_rumdl(
+        args: list[str],
+        text: str,
+        rules: list[str],
+        options: list[str],
+        allowed_statuses: tuple[int, ...] = (0,),
+    ) -> str:
+        """Run rumdl on text with only some rules, without a configuration file."""
+        process = Binary("rumdl").run(
+            [
+                *args,
+                "--stdin",
+                "--no-config",
+                "--enable",
+                ",".join(rules),
+                *(argument for option in options for argument in ("--config", option)),
+            ],
+            text=text,
+            allowed_statuses=allowed_statuses,
+        )
+        return process.stdout
+
+    @staticmethod
+    def _find_warnings(
+        text: str, rules: list[str], options: list[str]
+    ) -> list[dict[str, Any]]:
+        args = ["check", "--output-format", "json"]
+        # Exits with status 1 if it reports anything.
+        return json.loads(DocsRenderer._run_rumdl(args, text, rules, options, (0, 1)))
+
+    @staticmethod
+    def _strip_title(destination: str) -> str:
+        destination = destination.strip()
+
+        if destination.startswith("<"):
+            return destination[1:].partition(">")[0]
+
+        return destination.split(maxsplit=1)[0] if destination else ""
+
+    @staticmethod
+    def _format_link(text: str, target: str | None) -> str:
+        if target is None:
+            return text
+
+        if not text or text == target:
+            return f'"{target}"'
+
+        return f"{text} ({target})"
+
+    @staticmethod
+    def _remove_lines(text: str, line_numbers: set[int]) -> str:
+        return "".join(
+            line
+            for number, line in enumerate(text.splitlines(keepends=True), start=1)
+            if number not in line_numbers
+        )
+
     def _remove_omitted(self, text: str) -> str:
         kept: list[str] = []
         is_omitting = False
@@ -215,61 +273,3 @@ class DocsRenderer:
 
         url = f"{constants.REPOSITORY_URL}/{repository_path}"
         return f"{url}#{fragment}" if fragment else url
-
-    @staticmethod
-    def _run_rumdl(
-        args: list[str],
-        text: str,
-        rules: list[str],
-        options: list[str],
-        allowed_statuses: tuple[int, ...] = (0,),
-    ) -> str:
-        """Run rumdl on text with only some rules, without a configuration file."""
-        process = Binary("rumdl").run(
-            [
-                *args,
-                "--stdin",
-                "--no-config",
-                "--enable",
-                ",".join(rules),
-                *(argument for option in options for argument in ("--config", option)),
-            ],
-            text=text,
-            allowed_statuses=allowed_statuses,
-        )
-        return process.stdout
-
-    @staticmethod
-    def _find_warnings(
-        text: str, rules: list[str], options: list[str]
-    ) -> list[dict[str, Any]]:
-        args = ["check", "--output-format", "json"]
-        # Exits with status 1 if it reports anything.
-        return json.loads(DocsRenderer._run_rumdl(args, text, rules, options, (0, 1)))
-
-    @staticmethod
-    def _strip_title(destination: str) -> str:
-        destination = destination.strip()
-
-        if destination.startswith("<"):
-            return destination[1:].partition(">")[0]
-
-        return destination.split(maxsplit=1)[0] if destination else ""
-
-    @staticmethod
-    def _format_link(text: str, target: str | None) -> str:
-        if target is None:
-            return text
-
-        if not text or text == target:
-            return f'"{target}"'
-
-        return f"{text} ({target})"
-
-    @staticmethod
-    def _remove_lines(text: str, line_numbers: set[int]) -> str:
-        return "".join(
-            line
-            for number, line in enumerate(text.splitlines(keepends=True), start=1)
-            if number not in line_numbers
-        )

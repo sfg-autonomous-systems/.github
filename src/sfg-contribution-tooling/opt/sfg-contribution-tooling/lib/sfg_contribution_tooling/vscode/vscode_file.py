@@ -168,6 +168,81 @@ class VsCodeFile:
             note = " and removed its comments" if self.has_comments else ""
             files.write(self.filepath, self._text, "Updated", note)
 
+    @staticmethod
+    def _find_missing_extensions(
+        extensions: list[Any], vscode_setup: VsCodeSetup
+    ) -> list[str]:
+        present = {
+            extension.lower() for extension in extensions if isinstance(extension, str)
+        }
+        return [
+            extension
+            for extension in vscode_setup.extensions
+            if extension.lower() not in present
+        ]
+
+    @staticmethod
+    def _find_setting_differences(
+        file_settings: dict[str, Any],
+        reference_settings: dict[str, Any],
+        setting_key_path: tuple[str, ...],
+        file_key_path: tuple[str, ...],
+        vscode_setup: VsCodeSetup,
+    ) -> list[str]:
+        """List the settings that are missing or differ in value.
+
+        Appended settings are compared by what the file lacks. Objects are compared key
+        by key, arrays item by item. Replaced settings are compared as a whole.
+
+        Args:
+            file_settings: Settings of the file.
+            reference_settings: Settings to compare with.
+            setting_key_path: Key path of the settings within all settings, which looks
+                up their merge strategies.
+            file_key_path: Key path of the settings in the file, which the keys in the
+                differences start with.
+            vscode_setup: Setup holding the merge strategies.
+
+        Returns:
+            The differences, each reading 'key: difference'.
+        """
+        differences = []
+
+        for key, value in reference_settings.items():
+            value_path = (*setting_key_path, key)
+            formatted_path = jsonc.format_key_path((*file_key_path, key))
+            strategy = vscode_setup.strategies.get(value_path, MergeStrategy.Replace)
+            current = file_settings.get(key)
+
+            if key not in file_settings:
+                differences.append(f"{formatted_path}: missing")
+            elif (
+                strategy is MergeStrategy.Append
+                and isinstance(current, dict)
+                and isinstance(value, dict)
+            ):
+                differences.extend(
+                    VsCodeFile._find_setting_differences(
+                        current, value, value_path, (*file_key_path, key), vscode_setup
+                    )
+                )
+            elif (
+                strategy is MergeStrategy.Append
+                and isinstance(current, list)
+                and isinstance(value, list)
+            ):
+                differences.extend(
+                    f"{formatted_path}: missing {jsonc.format_value(item)}"
+                    for item in jsonc.find_missing_items(current, value)
+                )
+            elif not jsonc.are_equal(current, value):
+                differences.append(
+                    f"{formatted_path}: "
+                    f"{jsonc.format_value(current)}, expected {jsonc.format_value(value)}"
+                )
+
+        return differences
+
     def _get_sections(
         self, create: bool
     ) -> tuple[dict[str, Any] | None, list[Any] | None]:
@@ -271,78 +346,3 @@ class VsCodeFile:
             raise Error(f"{os.path.relpath(self.filepath)}: {error}") from None
 
         return process.stdout
-
-    @staticmethod
-    def _find_missing_extensions(
-        extensions: list[Any], vscode_setup: VsCodeSetup
-    ) -> list[str]:
-        present = {
-            extension.lower() for extension in extensions if isinstance(extension, str)
-        }
-        return [
-            extension
-            for extension in vscode_setup.extensions
-            if extension.lower() not in present
-        ]
-
-    @staticmethod
-    def _find_setting_differences(
-        file_settings: dict[str, Any],
-        reference_settings: dict[str, Any],
-        setting_key_path: tuple[str, ...],
-        file_key_path: tuple[str, ...],
-        vscode_setup: VsCodeSetup,
-    ) -> list[str]:
-        """List the settings that are missing or differ in value.
-
-        Appended settings are compared by what the file lacks. Objects are compared key
-        by key, arrays item by item. Replaced settings are compared as a whole.
-
-        Args:
-            file_settings: Settings of the file.
-            reference_settings: Settings to compare with.
-            setting_key_path: Key path of the settings within all settings, which looks
-                up their merge strategies.
-            file_key_path: Key path of the settings in the file, which the keys in the
-                differences start with.
-            vscode_setup: Setup holding the merge strategies.
-
-        Returns:
-            The differences, each reading 'key: difference'.
-        """
-        differences = []
-
-        for key, value in reference_settings.items():
-            value_path = (*setting_key_path, key)
-            formatted_path = jsonc.format_key_path((*file_key_path, key))
-            strategy = vscode_setup.strategies.get(value_path, MergeStrategy.Replace)
-            current = file_settings.get(key)
-
-            if key not in file_settings:
-                differences.append(f"{formatted_path}: missing")
-            elif (
-                strategy is MergeStrategy.Append
-                and isinstance(current, dict)
-                and isinstance(value, dict)
-            ):
-                differences.extend(
-                    VsCodeFile._find_setting_differences(
-                        current, value, value_path, (*file_key_path, key), vscode_setup
-                    )
-                )
-            elif (
-                strategy is MergeStrategy.Append
-                and isinstance(current, list)
-                and isinstance(value, list)
-            ):
-                differences.extend(
-                    f"{formatted_path}: missing {jsonc.format_value(item)}"
-                    for item in jsonc.find_missing_items(current, value)
-                )
-            elif not jsonc.are_equal(current, value):
-                differences.append(
-                    f"{formatted_path}: "
-                    f"{jsonc.format_value(current)}, expected {jsonc.format_value(value)}"
-                )
-
-        return differences

@@ -74,6 +74,11 @@ class ClangFormat(Tool):
             for filename in dict.fromkeys(self._FINDING_PATTERN.findall(result.output))
         )
 
+    @staticmethod
+    def _split_lines(text: str) -> list[str]:
+        # Unlike 'splitlines', does not split at form feeds and similar characters.
+        return io.StringIO(text, newline="\n").readlines()
+
     def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
         if options.fix:
             return ["-i"]
@@ -113,8 +118,3 @@ class ClangFormat(Tool):
             )
         ]
         return self.Result(self.Status.Findings, "".join(lines))
-
-    @staticmethod
-    def _split_lines(text: str) -> list[str]:
-        # Unlike 'splitlines', does not split at form feeds and similar characters.
-        return io.StringIO(text, newline="\n").readlines()

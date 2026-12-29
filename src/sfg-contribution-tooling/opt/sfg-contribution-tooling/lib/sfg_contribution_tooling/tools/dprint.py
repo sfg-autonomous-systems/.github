@@ -51,6 +51,12 @@ class Dprint(Tool):
         *_FILE_ARGS,
     ]
 
+    @staticmethod
+    def _escape(match: re.Match[str]) -> str:
+        # Does not support backslashes in patterns, so the question mark also matches
+        # any other character.
+        return "?" if match[0] == "\\" else f"[{match[0]}]"
+
     def _list_files(self, repository: Repository) -> list[Path]:
         if not repository.filepaths:
             return []
@@ -122,9 +128,3 @@ class Dprint(Tool):
             return self.Status.Findings
 
         return super()._get_status(process)
-
-    @staticmethod
-    def _escape(match: re.Match[str]) -> str:
-        # Does not support backslashes in patterns, so the question mark also matches
-        # any other character.
-        return "?" if match[0] == "\\" else f"[{match[0]}]"

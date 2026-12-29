@@ -123,38 +123,6 @@ class CheckCommand(Command):
 
         return 1 if Tool.Status.Findings in statuses else 0
 
-    def _add_arguments(self, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument(
-            "paths",
-            nargs="*",
-            default=["."],
-            metavar="path",
-            help="file or directory (default: current directory)",
-        )
-        parser.add_argument(
-            "--scope",
-            choices=[scope.value for scope in Tool.Scope],
-            help="run only linters or only formatters (default: both)",
-        )
-        self._add_names_argument(
-            parser,
-            "--skip",
-            "tool",
-            [tool.NAME for tool in self._TOOLS],
-            "tools to skip, separated by spaces",
-        )
-        group = parser.add_mutually_exclusive_group()
-        group.add_argument(
-            "--fix",
-            action="store_true",
-            help="format files and apply safe fixes",
-        )
-        group.add_argument(
-            "--diff",
-            action="store_true",
-            help="show the changes '--fix' would make",
-        )
-
     @staticmethod
     def _run(
         tool: Tool,
@@ -223,3 +191,35 @@ class CheckCommand(Command):
                 f"\nRun '{constants.PROGRAM_NAME} {cls.NAME} --fix' to apply any "
                 "available fixes."
             )
+
+    def _add_arguments(self, parser: argparse.ArgumentParser) -> None:
+        parser.add_argument(
+            "paths",
+            nargs="*",
+            default=["."],
+            metavar="path",
+            help="file or directory (default: current directory)",
+        )
+        parser.add_argument(
+            "--scope",
+            choices=[scope.value for scope in Tool.Scope],
+            help="run only linters or only formatters (default: both)",
+        )
+        self._add_names_argument(
+            parser,
+            "--skip",
+            "tool",
+            [tool.NAME for tool in self._TOOLS],
+            "tools to skip, separated by spaces",
+        )
+        group = parser.add_mutually_exclusive_group()
+        group.add_argument(
+            "--fix",
+            action="store_true",
+            help="format files and apply safe fixes",
+        )
+        group.add_argument(
+            "--diff",
+            action="store_true",
+            help="show the changes '--fix' would make",
+        )
