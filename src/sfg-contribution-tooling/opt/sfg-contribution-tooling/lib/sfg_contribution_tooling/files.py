@@ -38,6 +38,31 @@ def read_text(filepath: Path) -> str:
         raise Error(f"{os.path.relpath(filepath)}: {describe_error(error)}") from None
 
 
+def read_shebang(filepath: Path) -> set[str]:
+    """Read the names of the programs in the shebang of a script.
+
+    Args:
+        filepath: The path of the file.
+
+    Returns:
+        The names without directories and versions, such as 'env' and 'python'.
+        Empty if there is no shebang or the file cannot be read.
+    """
+    try:
+        with filepath.open("rb") as file:
+            first_line = file.readline(256)
+    except OSError:
+        return set()
+
+    if not first_line.startswith(b"#!"):
+        return set()
+
+    return {
+        word.rpartition("/")[2].rstrip("0123456789.")
+        for word in first_line[2:].decode(errors="replace").split()
+    }
+
+
 def write(filepath: Path, content: str | bytes, verb: str, note: str = "") -> None:
     """Write the file, creating its directory.
 

@@ -105,11 +105,9 @@ class Tool(abc.ABC):
 
     # Matches no files by default, for tools that find theirs in another way.
     _SUPPORTED_FILE_TYPES: ClassVar[SupportedFileTypes] = SupportedFileTypes()
-
     # The environment variables to set for the tool, or to hide from it if the value is
     # 'None'. Those for colors are always handled.
     _ENVIRONMENT_VARIABLES: ClassVar[dict[str, str | None]] = {}
-
     # For tools whose run time grows with the square of the number of files. Not limited
     # for the others, as some only check references between files of the same call.
     _MAX_FILES_PER_CALL: ClassVar[int] = sys.maxsize
@@ -203,31 +201,6 @@ class Tool(abc.ABC):
         )
 
     @staticmethod
-    def _read_shebang(filepath: Path) -> set[str]:
-        """Read the names of the programs in the shebang of a script.
-
-        Args:
-            filepath: The path of the file.
-
-        Returns:
-            The names without directories and versions, such as 'env' and 'python'.
-            Empty if there is no shebang or the file cannot be read.
-        """
-        try:
-            with filepath.open("rb") as file:
-                first_line = file.readline(256)
-        except OSError:
-            return set()
-
-        if not first_line.startswith(b"#!"):
-            return set()
-
-        return {
-            word.rpartition("/")[2].rstrip("0123456789.")
-            for word in first_line[2:].decode(errors="replace").split()
-        }
-
-    @staticmethod
     def _parse_paths(output: str, repository: Repository) -> list[Path]:
         """Parse the output of a tool that prints one absolute path per line.
 
@@ -286,7 +259,7 @@ class Tool(abc.ABC):
             or (
                 bool(self._SUPPORTED_FILE_TYPES.interpreters)
                 and not filepath.suffix
-                and not self._read_shebang(repository.root / filepath).isdisjoint(
+                and not files.read_shebang(repository.root / filepath).isdisjoint(
                     self._SUPPORTED_FILE_TYPES.interpreters
                 )
             )

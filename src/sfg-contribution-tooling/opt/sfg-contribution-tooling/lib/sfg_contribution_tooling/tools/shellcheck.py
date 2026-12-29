@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, ClassVar
 
+from sfg_contribution_tooling import files
 from sfg_contribution_tooling.compatibility import override
 from sfg_contribution_tooling.tools.shfmt import Shfmt
 from sfg_contribution_tooling.tools.tool import Tool
@@ -26,10 +27,10 @@ class Shellcheck(Tool):
     # arguments.
     CAN_FIX = False
 
-    @classmethod
-    def _is_zsh(cls, filepath: Path) -> bool:
+    @staticmethod
+    def _is_zsh(filepath: Path) -> bool:
         # The suffix only counts without a shebang, as for shellcheck.
-        shebang = cls._read_shebang(filepath)
+        shebang = files.read_shebang(filepath)
         return "zsh" in shebang if shebang else filepath.suffix == ".zsh"
 
     @override
