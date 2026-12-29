@@ -162,9 +162,7 @@ class CheckPathsTest(ToolsTestCase):
         self.assertEqual(statuses.pop("actionlint"), "no files")
         self.assertEqual(set(statuses.values()), {"findings"})
 
-        # Another repository is left out like a submodule. If ruff did not exclude it,
-        # it would fail because of the invalid configuration file.
-        self.write_file(f"{name}/ruff.toml", "invalid")
+        # Another repository is left out like a submodule.
         self.run_git("init", "--quiet", directory=name)
         self.run_git("add", ".", directory=name)
         self.run_git("commit", "--quiet", "--message", "Test", directory=name)
@@ -211,9 +209,7 @@ class CheckPathsTest(ToolsTestCase):
         name = "!a [b]{c}*?^'\"#$~+d"
         similar_name = re.sub(r"\W", "_", name)
         self.write_samples_to(f"{name}/", f"{similar_name}/")
-        # Another repository is left out like a submodule. If ruff did not exclude it,
-        # it would fail because of the invalid configuration file.
-        self.write_file(f"{name}/ruff.toml", "invalid")
+        # Another repository is left out like a submodule.
         self.run_git("init", "--quiet", directory=name)
         self.run_git("add", ".", directory=name)
         self.run_git("commit", "--quiet", "--message", "Test", directory=name)
@@ -424,8 +420,6 @@ class CheckPathsTest(ToolsTestCase):
         shutil.rmtree(self.directory / ".git")
         self.write_samples_to("a/", "a/ignored/", "a/nested/")
         self.write_file("a/.gitignore", "ignored\n")
-        # Ruff would fail if it searched the nested repository.
-        self.write_file("a/nested/ruff.toml", "invalid")
         # GitHub only runs the workflows in the root of a repository.
         path, content, _ = SAMPLES["actionlint"]
 

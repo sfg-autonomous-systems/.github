@@ -32,8 +32,6 @@ class Repository:
     filepaths: set[Path] = field(default_factory=set)
     # The passed files that git ignores, relative to the root, even if committed.
     ignored_filepaths: set[Path] = field(default_factory=set)
-    # The absolute paths of the submodules and other repositories in this one.
-    excluded_paths: set[Path] = field(default_factory=set)
 
     # Set by git when it runs a hook, where they would redirect every git command to the
     # repository of the hook. For example, 'git commit' sets
@@ -161,21 +159,9 @@ class Repository:
             raise Error(f"git: {files.describe_error(error)}") from None
 
     def _find_files_with_git(self) -> None:
-        # Not limited to the passed paths, as some tools always search the whole
-        # repository, so they need all excluded paths.
-        staged_entries = self._list_with_git("--stage")
-        # Lists another repository that is not a submodule as a directory. Its files do
-        # not belong to this repository either.
+        # Lists submodules and other repositories only as directories, which are then
+        # left out. Their files do not belong to this repository.
         found_paths = self._list_with_git("--cached", "--others", "--exclude-standard")
-        excluded_paths = [
-            *(
-                entry.partition("\t")[2]
-                for entry in staged_entries
-                if entry.startswith("160000 ")
-            ),
-            *(path for path in found_paths if path.endswith("/")),
-        ]
-        self.excluded_paths = {self.root / path for path in excluded_paths}
         self.ignored_filepaths = self._find_ignored_files()
         self._add_files(
             [
@@ -218,7 +204,6 @@ class Repository:
                 ) == Path(parent):
                     repository = Repository(Path(parent), {Path()})
                     repository._find_files_with_git()
-                    self.excluded_paths |= repository.excluded_paths
                     found_paths += [
                         (repository.root / path).relative_to(self.root)
                         for path in repository.filepaths

@@ -76,31 +76,8 @@ class Ruff(Tool):
     def _get_common_args(options: Tool.Options) -> list[str]:
         return ["--no-cache", "--force-exclude", "--color", options.color]
 
-    @staticmethod
-    def _create_pattern(path: str) -> str:
-        """Create a glob pattern that matches a path.
-
-        Args:
-            path: The path.
-
-        Returns:
-            The pattern. A comma is replaced by a question mark, which also matches any
-            other character, as ruff splits patterns even at an escaped one.
-        """
-        return re.sub(
-            r"[^\w./-]",
-            lambda match: "?" if match[0] == "," else f"\\{match[0]}",
-            path,
-        )
-
     @override
     def _list_candidate_files(self, repository: Repository) -> list[Path]:
-        # An invalid configuration file in a submodule would make the search fail.
-        exclude_args = [
-            argument
-            for path in repository.excluded_paths
-            for argument in ("--extend-exclude", self._create_pattern(str(path)))
-        ]
         process = self._binary.run(
             [
                 "check",
@@ -108,7 +85,6 @@ class Ruff(Tool):
                 "--verbose",
                 "--no-cache",
                 "--force-exclude",
-                *exclude_args,
                 "--",
                 ".",
             ],
