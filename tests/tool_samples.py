@@ -41,10 +41,8 @@ SAMPLES = {
         "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: ls\n",
     ),
 }
-
 # The tools whose findings are only reported.
 REPORTING_COMMANDS = ("ty", "shellcheck", "actionlint")
-
 # The variables that make the tools create annotations in a workflow.
 GITHUB_OUTPUT_FORMAT = {
     "RUFF_OUTPUT_FORMAT": "github",

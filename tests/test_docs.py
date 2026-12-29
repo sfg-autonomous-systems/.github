@@ -9,7 +9,6 @@ from pathlib import Path
 from tests.support import PROGRAM_NAME, REPOSITORY_ROOT, CliTestCase
 
 CONTRIBUTING_DIRECTORY = REPOSITORY_ROOT / "contributing"
-
 # The topics of the repository, which the package must ship.
 TOPICS = sorted(
     filepath.relative_to(CONTRIBUTING_DIRECTORY)
@@ -19,7 +18,6 @@ TOPICS = sorted(
     for filepath in CONTRIBUTING_DIRECTORY.rglob("*.md")
     if not filepath.is_relative_to(CONTRIBUTING_DIRECTORY / "config")
 )
-
 FENCED_CODE_BLOCK = re.compile(r"^(```|~~~).*?^\1", re.MULTILINE | re.DOTALL)
 CODE_SPAN = re.compile(r"(`+).*?\1")
 MARKDOWN_LINK_SYNTAX = re.compile(
