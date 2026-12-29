@@ -94,7 +94,7 @@ class Ruff(Tool):
         )
 
     @override
-    def _list_files(self, repository: Repository) -> list[Path]:
+    def _list_candidate_files(self, repository: Repository) -> list[Path]:
         # An invalid configuration file in a submodule would make the search fail.
         exclude_args = [
             argument
@@ -132,7 +132,7 @@ class Ruff(Tool):
             )
         )
         return [
-            *self._parse_paths(process.stdout, repository),
+            *self._parse_output_paths(process.stdout, repository),
             *(
                 path
                 for path in repository.filepaths
@@ -145,7 +145,7 @@ class Ruff(Tool):
                     )
                 )
                 # Ruff only checks scripts without a suffix if they are passed.
-                or (not path.suffix and self._is_supported(path, repository))
+                or (not path.suffix and self._is_supported_file(path, repository))
             ),
         ]
 

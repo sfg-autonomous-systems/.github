@@ -34,7 +34,7 @@ class Shellcheck(Tool):
         return "zsh" in shebang if shebang else filepath.suffix == ".zsh"
 
     @override
-    def _list_files(self, repository: Repository) -> list[Path]:
+    def _list_candidate_files(self, repository: Repository) -> list[Path]:
         return [
             filepath
             for filepath in Shfmt().find_files(repository)

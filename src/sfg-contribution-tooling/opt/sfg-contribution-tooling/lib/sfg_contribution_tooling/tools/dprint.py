@@ -50,14 +50,8 @@ class Dprint(Tool):
         *_FILE_ARGS,
     ]
 
-    @staticmethod
-    def _escape(match: re.Match[str]) -> str:
-        # Does not support backslashes in patterns, so the question mark also matches
-        # any other character.
-        return "?" if match[0] == "\\" else f"[{match[0]}]"
-
     @override
-    def _list_files(self, repository: Repository) -> list[Path]:
+    def _list_candidate_files(self, repository: Repository) -> list[Path]:
         if not repository.filepaths:
             return []
 
@@ -70,8 +64,9 @@ class Dprint(Tool):
 
         if process.exit_status != 0:
             # Has no defaults, but that only matters if there is anything to format.
-            if "No config file found" in process.stderr and not super()._list_files(
-                repository
+            if (
+                "No config file found" in process.stderr
+                and not super()._list_candidate_files(repository)
             ):
                 return []
 
@@ -99,16 +94,22 @@ class Dprint(Tool):
         return sorted(
             path
             for process in self._run(self._LIST_ARGS, filepaths, repository)
-            for path in self._parse_paths(process.plain_stdout, repository)
+            for path in self._parse_output_paths(process.stdout, repository)
         )
 
     @override
-    def _create_argument(self, filepath: Path) -> str:
+    def _create_file_argument(self, filepath: Path) -> str:
         path = str(filepath)
 
         # Only paths with these two characters are taken for patterns.
         if re.search(r"[*?]", path):
-            path = re.sub(r"[^\w./!^-]", self._escape, path)
+            # Does not support backslashes in patterns, so the question mark also
+            # matches any other character.
+            path = re.sub(
+                r"[^\w./!^-]",
+                lambda match: "?" if match[0] == "\\" else f"[{match[0]}]",
+                path,
+            )
 
         # Without the prefix, a path starting with an exclamation mark would be
         # excluded.

@@ -254,7 +254,7 @@ class DocsRenderer:
         docs_prefix = f"{self._DOCS_REPOSITORY_DIRECTORY}/"
 
         if repository_path.startswith(docs_prefix) and repository_path.endswith(".md"):
-            topic = self._docs.topic_of(repository_path.removeprefix(docs_prefix))
+            topic = self._docs.get_topic(repository_path.removeprefix(docs_prefix))
 
             if topic in self._docs.topics:
                 return f"{constants.PROGRAM_NAME} docs {topic}"

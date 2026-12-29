@@ -74,11 +74,6 @@ class ClangFormat(Tool):
             for filename in dict.fromkeys(self._FINDING_PATTERN.findall(result.output))
         )
 
-    @staticmethod
-    def _split_lines(text: str) -> list[str]:
-        # Unlike 'splitlines', does not split at form feeds and similar characters.
-        return io.StringIO(text, newline="\n").readlines()
-
     @override
     def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
         if options.fix:
@@ -113,8 +108,10 @@ class ClangFormat(Tool):
         lines = [
             line if line.endswith("\n") else f"{line}\n\\ No newline at end of file\n"
             for line in difflib.unified_diff(
-                self._split_lines(content),
-                self._split_lines(process.stdout),
+                # Unlike 'splitlines', does not split at form feeds and similar
+                # characters.
+                io.StringIO(content, newline="\n").readlines(),
+                io.StringIO(process.stdout, newline="\n").readlines(),
                 fromfile=filename,
                 tofile=filename,
             )

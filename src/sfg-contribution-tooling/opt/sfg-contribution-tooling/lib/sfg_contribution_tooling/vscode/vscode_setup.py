@@ -169,7 +169,7 @@ class VsCodeSetup:
         settings: dict[str, Any] = {}
 
         for raw_key, value in raw_settings.items():
-            strategy, key = MergeStrategy.from_key(raw_key)
+            strategy, key = MergeStrategy.split_key(raw_key)
 
             if key in settings:
                 raise InvalidValueError(

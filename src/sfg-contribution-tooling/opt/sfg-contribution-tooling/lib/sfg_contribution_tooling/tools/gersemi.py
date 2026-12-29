@@ -31,7 +31,7 @@ class Gersemi(Tool):
     _WARNING_ARGS: ClassVar[list[str]] = ["--no-warn-about-unknown-commands"]
 
     @override
-    def _list_files(self, repository: Repository) -> list[Path]:
+    def _list_candidate_files(self, repository: Repository) -> list[Path]:
         """Let gersemi find the files, so that it applies its ignore files.
 
         It only applies them when it searches a directory, and only below it. The search
@@ -47,7 +47,7 @@ class Gersemi(Tool):
             Error: If gersemi fails, such as for an invalid configuration file of one
                 of the files.
         """
-        supported_filepaths = super()._list_files(repository)
+        supported_filepaths = super()._list_candidate_files(repository)
 
         if not supported_filepaths:
             return []

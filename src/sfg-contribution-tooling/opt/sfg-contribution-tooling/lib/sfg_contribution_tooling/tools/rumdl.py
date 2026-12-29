@@ -39,7 +39,7 @@ class Rumdl(Tool):
     )
 
     @override
-    def _list_files(self, repository: Repository) -> list[Path]:
+    def _list_candidate_files(self, repository: Repository) -> list[Path]:
         # Has no option that lists the files, but names them in its verbose output. A
         # single rule is enough for that, which keeps it fast.
         process = self._binary.run(

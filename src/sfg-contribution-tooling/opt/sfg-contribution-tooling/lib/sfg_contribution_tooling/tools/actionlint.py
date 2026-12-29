@@ -22,8 +22,8 @@ class Actionlint(Tool):
     _WORKFLOW_DIRECTORY: ClassVar[Path] = Path(".github") / "workflows"
 
     @override
-    def _is_supported(self, filepath: Path, repository: Repository) -> bool:
-        if not super()._is_supported(filepath, repository):
+    def _is_supported_file(self, filepath: Path, repository: Repository) -> bool:
+        if not super()._is_supported_file(filepath, repository):
             return False
 
         # In a workspace, each repository has its own workflows. GitHub does not run

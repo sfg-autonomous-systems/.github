@@ -18,7 +18,7 @@ class FileKind(enum.Enum):
     Devcontainer = "devcontainer"
 
     @property
-    def settings_path(self) -> tuple[str, ...] | None:
+    def settings_key_path(self) -> tuple[str, ...] | None:
         """Return the key path of the settings object, or None if there is none."""
         match self:
             case FileKind.Settings:
@@ -29,7 +29,7 @@ class FileKind(enum.Enum):
                 return ("customizations", "vscode", "settings")
 
     @property
-    def extensions_path(self) -> tuple[str, ...] | None:
+    def extensions_key_path(self) -> tuple[str, ...] | None:
         """Return the key path of the extensions array, or None if there is none."""
         match self:
             case FileKind.Settings:

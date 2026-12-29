@@ -20,7 +20,7 @@ class Shfmt(Tool):
     COMMANDS: ClassVar[dict[str, set[Tool.Scope]]] = {NAME: {Tool.Scope.Format}}
 
     @override
-    def _list_files(self, repository: Repository) -> list[Path]:
+    def _list_candidate_files(self, repository: Repository) -> list[Path]:
         scripts: list[Path] = []
 
         for process in self._run(

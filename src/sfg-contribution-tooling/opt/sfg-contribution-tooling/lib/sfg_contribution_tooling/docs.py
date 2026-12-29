@@ -22,7 +22,7 @@ class Docs:
     def __init__(self, directory: Path) -> None:
         self._directory = directory
         self._relative_paths = {
-            Docs.topic_of(relative_path): relative_path
+            Docs.get_topic(relative_path): relative_path
             for relative_path in sorted(
                 filepath.relative_to(directory).as_posix()
                 for filepath in directory.rglob("*.md")
@@ -30,7 +30,7 @@ class Docs:
         }
 
     @staticmethod
-    def topic_of(relative_path: str) -> str:
+    def get_topic(relative_path: str) -> str:
         """Get the name of a topic from the path of its file.
 
         Args:

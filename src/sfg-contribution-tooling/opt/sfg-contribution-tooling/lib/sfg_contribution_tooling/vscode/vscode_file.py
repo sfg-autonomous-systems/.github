@@ -33,7 +33,7 @@ class VsCodeFile:
 
         # The formatted text to write, set when the file is created or merged.
         self._text: str | None = None
-        self._created = False
+        self._is_new = False
 
     @classmethod
     def load(cls, filepath: Path) -> VsCodeFile:
@@ -80,7 +80,7 @@ class VsCodeFile:
         data, _ = jsonc.parse(text)
         file = cls(filepath, kind, data, has_comments=False)
         file._text = file._format(text)
-        file._created = True
+        file._is_new = True
 
         return file
 
@@ -103,19 +103,19 @@ class VsCodeFile:
 
         differences = []
 
-        if settings is not None and self.kind.settings_path is not None:
+        if settings is not None and self.kind.settings_key_path is not None:
             differences.extend(
                 self._find_setting_differences(
                     settings,
                     vscode_setup.settings,
                     (),
-                    self.kind.settings_path,
+                    self.kind.settings_key_path,
                     vscode_setup,
                 )
             )
 
-        if extensions is not None and self.kind.extensions_path is not None:
-            key_path = jsonc.format_key_path(self.kind.extensions_path)
+        if extensions is not None and self.kind.extensions_key_path is not None:
+            key_path = jsonc.format_key_path(self.kind.extensions_key_path)
             differences.extend(
                 f"{key_path}: missing {jsonc.format_value(extension)}"
                 for extension in self._find_missing_extensions(extensions, vscode_setup)
@@ -162,7 +162,7 @@ class VsCodeFile:
         if self._text is None:
             return
 
-        if self._created:
+        if self._is_new:
             files.write(self.filepath, self._text, "Created")
         else:
             note = " and removed its comments" if self.has_comments else ""
@@ -267,11 +267,11 @@ class VsCodeFile:
         settings = None
         extensions = None
 
-        if self.kind.settings_path is not None:
-            settings = self._get_section(self.kind.settings_path, dict, create)
+        if self.kind.settings_key_path is not None:
+            settings = self._get_section(self.kind.settings_key_path, dict, create)
 
-        if self.kind.extensions_path is not None:
-            extensions = self._get_section(self.kind.extensions_path, list, create)
+        if self.kind.extensions_key_path is not None:
+            extensions = self._get_section(self.kind.extensions_key_path, list, create)
 
         return settings, extensions
 

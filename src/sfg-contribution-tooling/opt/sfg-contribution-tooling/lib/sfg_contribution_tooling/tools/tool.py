@@ -129,12 +129,12 @@ class Tool(abc.ABC):
             Error: If the tool searches the files itself and fails.
         """
         listed = {
-            *self._list_files(repository),
+            *self._list_candidate_files(repository),
             # Left out by the tools that search the files themselves.
             *(
                 path
                 for path in repository.ignored_filepaths
-                if self._is_supported(path, repository)
+                if self._is_supported_file(path, repository)
             ),
         }
         return sorted(listed & repository.filepaths)
@@ -201,7 +201,7 @@ class Tool(abc.ABC):
         )
 
     @staticmethod
-    def _parse_paths(output: str, repository: Repository) -> list[Path]:
+    def _parse_output_paths(output: str, repository: Repository) -> list[Path]:
         """Parse the output of a tool that prints one absolute path per line.
 
         Args:
@@ -233,14 +233,18 @@ class Tool(abc.ABC):
             The arguments in front of the files.
         """
 
-    def _list_files(self, repository: Repository) -> list[Path]:
-        """List the files of the tool, which can include some outside the passed paths.
+    def _list_candidate_files(self, repository: Repository) -> list[Path]:
+        """List the files to consider passing to the tool.
+
+        These are all supported files, unless the tool overrides this, such as to apply
+        the exclusions of its configuration. They can include some outside the passed
+        paths.
 
         Args:
             repository: The repository.
 
         Returns:
-            The files, relative to the repository root.
+            The candidate files, relative to the repository root.
 
         Raises:
             Error: If the tool searches the files itself and fails.
@@ -248,10 +252,10 @@ class Tool(abc.ABC):
         return [
             path
             for path in repository.filepaths
-            if self._is_supported(path, repository)
+            if self._is_supported_file(path, repository)
         ]
 
-    def _is_supported(self, filepath: Path, repository: Repository) -> bool:
+    def _is_supported_file(self, filepath: Path, repository: Repository) -> bool:
         name = filepath.name.lower()
         return (
             name.endswith(self._SUPPORTED_FILE_TYPES.suffixes)
@@ -283,7 +287,7 @@ class Tool(abc.ABC):
         """Check whether the output of a fix already names the files it changed."""
         return False
 
-    def _create_argument(self, filepath: Path) -> str:
+    def _create_file_argument(self, filepath: Path) -> str:
         """Create the argument that passes a file to the tool."""
         return str(filepath)
 
@@ -329,7 +333,7 @@ class Tool(abc.ABC):
         chunk: list[str] = []
         size = 0
 
-        for argument in map(self._create_argument, filepaths):
+        for argument in map(self._create_file_argument, filepaths):
             # Each argument also takes up a pointer and a terminating null byte.
             argument_size = len(os.fsencode(argument)) + 9
 
