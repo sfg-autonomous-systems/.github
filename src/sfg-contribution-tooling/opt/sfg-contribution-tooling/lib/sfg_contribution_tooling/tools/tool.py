@@ -136,7 +136,8 @@ class Tool(abc.ABC):
             for path in repository.explicit_ignored_filepaths
             if self._is_supported_file(path, repository)
         }
-        # The candidates can include files outside the passed paths.
+        # Some tools search the whole repository, so this drops the files outside the
+        # passed paths.
         return sorted(
             (candidate_filepaths | supported_ignored_filepaths) & repository.filepaths
         )
@@ -214,9 +215,9 @@ class Tool(abc.ABC):
             The paths, relative to the repository root.
         """
         root = os.path.join(repository.root, "")
-        # A path can contain newlines itself.
         return [
             Path(path).relative_to(repository.root)
+            # Only splits where a new path starts, as a path can contain newlines.
             for path in re.split(rf"\n(?={re.escape(root)})", output.removesuffix("\n"))
             if path.startswith(root)
         ]
