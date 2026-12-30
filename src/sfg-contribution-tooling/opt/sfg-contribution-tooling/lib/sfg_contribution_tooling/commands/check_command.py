@@ -90,7 +90,7 @@ class CheckCommand(Command):
         # All tools run even if one fails.
         for tool, commands in selected_commands.items():
             results_per_repository = [
-                self._run(
+                self._run_tool(
                     tool,
                     commands,
                     repository,
@@ -124,7 +124,7 @@ class CheckCommand(Command):
         return 1 if Tool.Status.Findings in statuses else 0
 
     @staticmethod
-    def _run(
+    def _run_tool(
         tool: Tool,
         commands: list[str],
         repository: Repository,
