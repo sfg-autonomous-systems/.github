@@ -52,7 +52,7 @@ class Gersemi(Tool):
         # The search leaves out hidden directories unless they are passed, even for a
         # passed file in one.
         passed_directories = [
-            *repository.directories,
+            *repository.explicit_directories,
             *(path.parent for path in repository.explicit_filepaths),
         ]
         hidden_directories = [

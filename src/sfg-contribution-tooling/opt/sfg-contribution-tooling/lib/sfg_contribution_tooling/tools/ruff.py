@@ -19,14 +19,14 @@ if TYPE_CHECKING:
 class Ruff(Tool):
     """Lints and formats Python."""
 
-    _CHECK: ClassVar[str] = "ruff check"
-    _FORMAT: ClassVar[str] = "ruff format"
+    _CHECK_COMMAND: ClassVar[str] = "ruff check"
+    _FORMAT_COMMAND: ClassVar[str] = "ruff format"
 
     NAME = "ruff"
     # The formatter runs last, as the fixes of the linter can need formatting.
     COMMANDS: ClassVar[dict[str, set[Tool.Scope]]] = {
-        _CHECK: {Tool.Scope.Lint},
-        _FORMAT: {Tool.Scope.Format},
+        _CHECK_COMMAND: {Tool.Scope.Lint},
+        _FORMAT_COMMAND: {Tool.Scope.Format},
     }
 
     _SUPPORTED_FILE_TYPES = Tool.SupportedFileTypes(
@@ -48,7 +48,7 @@ class Ruff(Tool):
         # The diff leaves out all findings that cannot be fixed, even syntax errors.
         # Whether there are others is not clear from the output, as its format varies.
         if (
-            command == self._CHECK
+            command == self._CHECK_COMMAND
             and options.diff
             and result.status is self.Status.Findings
         ):
@@ -127,7 +127,7 @@ class Ruff(Tool):
 
     @override
     def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
-        if command == self._FORMAT:
+        if command == self._FORMAT_COMMAND:
             args = ["format"]
 
             if not options.fix:

@@ -25,7 +25,7 @@ class Repository:
 
     root: Path
     # The passed directories and filepaths, relative to the root.
-    directories: set[Path] = field(default_factory=set)
+    explicit_directories: set[Path] = field(default_factory=set)
     explicit_filepaths: set[Path] = field(default_factory=set)
     # The explicit filepaths that git ignores, even if committed. These are a subset
     # of the explicit filepaths.
@@ -93,7 +93,7 @@ class Repository:
             relative_path = resolved_path.relative_to(root)
 
             if is_directory:
-                repository.directories.add(relative_path)
+                repository.explicit_directories.add(relative_path)
             else:
                 repository.explicit_filepaths.add(relative_path)
 
@@ -171,7 +171,8 @@ class Repository:
                     for path in map(Path, found_paths)
                     if path in self.explicit_filepaths
                     or any(
-                        path.is_relative_to(directory) for directory in self.directories
+                        path.is_relative_to(directory)
+                        for directory in self.explicit_directories
                     )
                 ),
                 *self.explicit_ignored_filepaths,
@@ -198,7 +199,7 @@ class Repository:
     def _find_files_without_git(self) -> None:
         found_paths = list(self.explicit_filepaths)
 
-        for directory in self.directories:
+        for directory in self.explicit_directories:
             for parent, subdirectory_names, names in os.walk(self.root / directory):
                 if ".git" in (*subdirectory_names, *names) and self._find_git_root(
                     Path(parent)
