@@ -6,6 +6,9 @@
         "**/__pycache__": true,
         "**/.rumdl_cache": true
     },
+    "files.associations": {
+        ".gersemirc": "yaml"
+    },
     "customLocalFormatters.formatters": [
         {
             "command": "/opt/sfg-contribution-tooling/bin/dprint fmt --stdin '${file}'",

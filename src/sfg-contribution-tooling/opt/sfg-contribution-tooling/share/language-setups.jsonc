@@ -53,6 +53,9 @@
                 ],
                 "settings": {
                     "cmake.configureOnOpen": false,
+                    ">>files.associations": {
+                        ".gersemirc": "yaml"
+                    },
                     ">>customLocalFormatters.formatters": [
                         {
                             "command": "/opt/sfg-contribution-tooling/bin/gersemi --stdin-filepath '${file}' -",
