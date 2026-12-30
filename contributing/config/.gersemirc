@@ -1,0 +1,2 @@
+# Without definitions, it warns about every command of a package, such as those of ament.
+warn_about_unknown_commands: false

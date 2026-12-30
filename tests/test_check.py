@@ -290,15 +290,6 @@ class CheckTest(CheckTestCase):
         self.assertIn("== ruff format ==\nwarning: ", output)
         self.assertNotIn("already formatted", output)
 
-    def test_commands_of_packages_are_not_reported(self) -> None:
-        """Gersemi does not warn about commands it does not know, such as of ament."""
-        self.write_file("CMakeLists.txt", "ament_package( )\n")
-        output = self.run_cli("check", expected_status=1).stdout
-        self.assertNotIn("Warning", output)
-
-        self.assertNotIn("Warning", self.run_cli("check", "--fix").stdout)
-        self.assertEqual(self.run_tools("check")[1], "")
-
     def test_missing_path_is_a_failure(self) -> None:
         """A path that does not exist has status 2, as status 1 stands for findings."""
         result = self.run_cli("check", "missing", expected_status=2)

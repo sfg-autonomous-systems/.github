@@ -26,9 +26,6 @@ class Gersemi(Tool):
     )
     # In other locales, it fails to print the names of files that are not valid UTF-8.
     _ENVIRONMENT_VARIABLES: ClassVar[dict[str, str | None]] = {"LC_ALL": "C.UTF-8"}
-    # Without definitions, it warns about every command of a package, such as those of
-    # ament, even if nothing is left to format.
-    _WARNING_ARGS: ClassVar[list[str]] = ["--no-warn-about-unknown-commands"]
 
     @override
     def _list_candidate_files(self, repository: Repository) -> list[Path]:
@@ -94,12 +91,11 @@ class Gersemi(Tool):
     @override
     def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
         if options.fix:
-            return ["--in-place", *self._WARNING_ARGS]
+            return ["--in-place"]
 
         return [
             "--check",
             "--no-cache",
-            *self._WARNING_ARGS,
             *(["--diff"] if options.diff else []),
         ]
 

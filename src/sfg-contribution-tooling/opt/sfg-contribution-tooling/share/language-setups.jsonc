@@ -42,7 +42,9 @@
         }
     },
     "cmake": {
-        "configurationFiles": [],
+        "configurationFiles": [
+            ".gersemirc"
+        ],
         "ides": {
             "vscode": {
                 "extensions": [
