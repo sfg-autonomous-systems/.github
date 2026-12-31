@@ -97,7 +97,9 @@ class Binary:
                 check=False,
             )
         except OSError as error:
-            raise Error(f"'{path}': {files.describe_error(error)}") from None
+            raise Error(
+                f"'{path}' cannot be run: {files.describe_error(error)}."
+            ) from None
 
         # Not decoded by 'subprocess', which would also convert the line endings. Keeps
         # invalid bytes, as the names of files can contain them.

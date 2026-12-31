@@ -77,7 +77,7 @@ class Repository:
                 continue
 
             if not path.exists():
-                raise Error(f"'{path}': no such file or directory")
+                raise Error(f"'{path}' does not exist.")
 
             resolved_path = path.resolve()
             is_directory = resolved_path.is_dir()
@@ -174,7 +174,7 @@ class Repository:
                 check=False,
             )
         except OSError as error:
-            raise Error(f"git: {files.describe_error(error)}") from None
+            raise Error(f"git cannot be run: {files.describe_error(error)}.") from None
 
     def _find_files_with_git(self) -> None:
         # Lists submodules and other repositories only as directories, which are then

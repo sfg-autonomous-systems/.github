@@ -47,7 +47,7 @@ class ExtensionInstaller:
 
         # Never install without asking. Give non-interactive sessions only the command.
         if not sys.stdin.isatty():
-            print(f"To install the extensions, run: {shlex.join(command)}")
+            print(f"To install the extensions, run '{shlex.join(command)}'.")
             return
 
         try:
@@ -61,7 +61,7 @@ class ExtensionInstaller:
             return
 
         if subprocess.run([code, *command[1:]], check=False).returncode != 0:
-            raise Error("installing the extensions failed")
+            raise Error("Installing the extensions failed.")
 
     @staticmethod
     def _get_installed_extensions(code: str) -> set[str]:

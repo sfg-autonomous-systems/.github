@@ -14,6 +14,7 @@ class InvalidValueError(Error):
 
     'key_path' leads to the value from where the error was raised. Callers that
     catch it can add their own keys in front with 'prefixed' and raise it again.
+    'reason' completes a sentence that starts with the key path, such as 'is missing'.
     """
 
     def __init__(self, key_path: tuple[str, ...], reason: str) -> None:

@@ -50,7 +50,7 @@ class InitCommand(Command):
         directory = Path(args.directory)
 
         if not directory.is_dir():
-            raise Error(f"'{os.path.relpath(directory)}': not a directory")
+            raise Error(f"'{os.path.relpath(directory)}' is not a directory.")
 
         selected_language_setups = self._language_setups.select(args.languages)
         configuration_files = ConfigurationFiles.combine(selected_language_setups)
@@ -96,20 +96,24 @@ class InitCommand(Command):
         if not differing_vscode_files:
             return 0
 
-        command = [
-            constants.PROGRAM_NAME,
-            "update",
-            *[
-                os.path.relpath(vscode_file.filepath)
-                for vscode_file, _ in differing_vscode_files
-            ],
-        ]
+        command = shlex.join(
+            [
+                constants.PROGRAM_NAME,
+                "update",
+                *[
+                    os.path.relpath(vscode_file.filepath)
+                    for vscode_file, _ in differing_vscode_files
+                ],
+            ]
+        )
 
         if args.languages:
-            command.extend(["--languages", " ".join(args.languages)])
+            # Not quoted by 'shlex.join', whose single quotes would be nested in those
+            # around the command.
+            command += f' --languages "{" ".join(args.languages)}"'
 
         print(
-            f"To merge the settings and extensions, run: {shlex.join(command)}",
+            f"To merge the settings and extensions, run '{command}'.",
             file=sys.stderr,
         )
 

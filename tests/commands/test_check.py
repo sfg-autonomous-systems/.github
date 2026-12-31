@@ -371,7 +371,7 @@ class CheckTest(CheckTestCase):
     def test_missing_path_is_a_failure(self) -> None:
         """A path that does not exist has status 2, as status 1 stands for findings."""
         result = self.run_cli("check", "missing", expected_status=2)
-        self.assertIn("'missing': no such file or directory", result.stderr)
+        self.assertIn("'missing' does not exist.", result.stderr)
 
     def test_pyflakes_of_the_machine_is_not_used(self) -> None:
         """The findings of actionlint do not depend on the programs in 'PATH'."""

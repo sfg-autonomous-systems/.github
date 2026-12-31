@@ -60,7 +60,7 @@ class ConfigurationFiles:
                 missing[target] = content
             elif files.read_bytes(target) != content:
                 print(
-                    f"'{os.path.relpath(target)}': differs from '{source}'",
+                    f"Warning: '{os.path.relpath(target)}' differs from '{source}'.",
                     file=sys.stderr,
                 )
 

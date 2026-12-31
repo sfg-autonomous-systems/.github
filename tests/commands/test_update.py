@@ -102,7 +102,9 @@ class UpdateTest(CliTestCase):
         )
 
         self.assertIn(
-            "'customLocalFormatters.formatters': missing {\"command\"", result.stderr
+            "'customLocalFormatters.formatters' in '.vscode/settings.json' lacks "
+            '\'{"command"',
+            result.stderr,
         )
         self.assertNotIn("gersemi", result.stderr)
 

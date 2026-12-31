@@ -34,7 +34,7 @@ class InitTest(CliTestCase):
         result = self.run_cli("init", "--languages", "python")
 
         self.assertIn(
-            f"'ruff.toml': differs from '{CONFIG_DIRECTORY / 'ruff.toml'}'",
+            f"Warning: 'ruff.toml' differs from '{CONFIG_DIRECTORY / 'ruff.toml'}'.",
             result.stderr,
         )
         self.assertEqual(ruff_config.read_text(), content)

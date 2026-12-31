@@ -27,7 +27,7 @@ def parse(text: str) -> tuple[Any, bool]:
 
     Raises:
         Error: If a block comment is not terminated or the text is not valid JSON. The
-            error does not name the file; the caller adds it.
+            error is only the reason; the caller adds the file.
     """
     text = text.removeprefix("\N{BYTE ORDER MARK}")
     characters = list(text)
@@ -46,7 +46,7 @@ def parse(text: str) -> tuple[Any, bool]:
             end = text.find("*/", index + 2)
 
             if end == -1:
-                raise Error("unterminated comment")
+                raise Error("Unterminated comment")
 
             end += 2
         else:
@@ -79,7 +79,7 @@ def parse(text: str) -> tuple[Any, bool]:
     try:
         return json.loads("".join(characters)), has_comments
     except json.JSONDecodeError as error:
-        raise Error(f"cannot be parsed: {error}") from None
+        raise Error(str(error)) from None
 
 
 def dump(value: Any, level: int = 0) -> str:

@@ -48,7 +48,9 @@ class VsCodeFile:
         try:
             data, has_comments = jsonc.parse(text)
         except Error as error:
-            raise Error(f"'{os.path.relpath(filepath)}': {error}") from None
+            raise Error(
+                f"'{os.path.relpath(filepath)}' cannot be parsed: {error}."
+            ) from None
 
         return cls(filepath, kind, data, has_comments)
 
@@ -75,7 +77,7 @@ class VsCodeFile:
             case FileKind.Extensions:
                 text = vscode_setup.extensions_to_string()
             case FileKind.Devcontainer:
-                raise Error(f"'{os.path.relpath(filepath)}': cannot be created")
+                raise Error(f"'{os.path.relpath(filepath)}' cannot be created.")
 
         data, _ = jsonc.parse(text)
         file = cls(filepath, kind, data, has_comments=False)
@@ -87,7 +89,7 @@ class VsCodeFile:
     def find_differences(self, vscode_setup: VsCodeSetup) -> list[str]:
         """List the settings and extensions the file lacks or sets differently.
 
-        Differences read 'key: difference'.
+        Differences are full sentences that name the key and the file.
 
         Args:
             vscode_setup: Setup to compare the file with.
@@ -117,7 +119,7 @@ class VsCodeFile:
         if extensions is not None and self.kind.extensions_key_path is not None:
             key_path = jsonc.format_key_path(self.kind.extensions_key_path)
             differences.extend(
-                f"'{key_path}': missing {jsonc.format_value(extension)}"
+                f"'{key_path}' in '{os.path.relpath(self.filepath)}' lacks '{extension}'."
                 for extension in self._find_missing_extensions(extensions, vscode_setup)
             )
 
@@ -136,10 +138,7 @@ class VsCodeFile:
             Error: If the file or one of its sections or their parents has another type,
                 or dprint cannot be run or fails.
         """
-        try:
-            settings, extensions = self._get_sections(create=True)
-        except UnexpectedTypeError as error:
-            raise Error(f"'{os.path.relpath(self.filepath)}': {error}") from None
+        settings, extensions = self._get_sections(create=True)
 
         if settings is not None:
             vscode_setup.merge_into(settings)
@@ -151,7 +150,7 @@ class VsCodeFile:
 
     def report(self, differences: list[str]) -> None:
         for difference in differences:
-            print(f"'{os.path.relpath(self.filepath)}': {difference}", file=sys.stderr)
+            print(difference, file=sys.stderr)
 
     def write(self) -> None:
         """Write the file if it was created or merged, noting any comments it lost.
@@ -181,8 +180,8 @@ class VsCodeFile:
             if extension.lower() not in present
         ]
 
-    @staticmethod
     def _find_setting_differences(
+        self,
         file_settings: dict[str, Any],
         reference_settings: dict[str, Any],
         setting_key_path: tuple[str, ...],
@@ -204,25 +203,28 @@ class VsCodeFile:
             vscode_setup: Setup holding the merge strategies.
 
         Returns:
-            The differences, each starting with the key in quotes.
+            The differences as full sentences.
         """
         differences = []
 
         for key, value in reference_settings.items():
             value_path = (*setting_key_path, key)
-            formatted_path = jsonc.format_key_path((*file_key_path, key))
+            subject = (
+                f"'{jsonc.format_key_path((*file_key_path, key))}' in "
+                f"'{os.path.relpath(self.filepath)}'"
+            )
             strategy = vscode_setup.strategies.get(value_path, MergeStrategy.Replace)
             current = file_settings.get(key)
 
             if key not in file_settings:
-                differences.append(f"'{formatted_path}': missing")
+                differences.append(f"{subject} is missing.")
             elif (
                 strategy is MergeStrategy.Append
                 and isinstance(current, dict)
                 and isinstance(value, dict)
             ):
                 differences.extend(
-                    VsCodeFile._find_setting_differences(
+                    self._find_setting_differences(
                         current, value, value_path, (*file_key_path, key), vscode_setup
                     )
                 )
@@ -232,13 +234,13 @@ class VsCodeFile:
                 and isinstance(value, list)
             ):
                 differences.extend(
-                    f"'{formatted_path}': missing {jsonc.format_value(item)}"
+                    f"{subject} lacks '{jsonc.format_value(item)}'."
                     for item in jsonc.find_missing_items(current, value)
                 )
             elif not jsonc.are_equal(current, value):
                 differences.append(
-                    f"'{formatted_path}': "
-                    f"{jsonc.format_value(current)}, expected {jsonc.format_value(value)}"
+                    f"{subject} is '{jsonc.format_value(current)}', "
+                    f"but should be '{jsonc.format_value(value)}'."
                 )
 
         return differences
@@ -261,7 +263,8 @@ class VsCodeFile:
         """
         if not isinstance(self.data, dict):
             raise UnexpectedTypeError(
-                f"expected an object, found {jsonc.describe_type(self.data)}"
+                f"'{os.path.relpath(self.filepath)}' must contain an object, "
+                f"not {jsonc.describe_type(self.data)}."
             )
 
         settings = None
@@ -306,9 +309,10 @@ class VsCodeFile:
 
                 if not isinstance(value, expected_type):
                     raise UnexpectedTypeError(
-                        f"'{jsonc.format_key_path(key_path[: depth + 1])}': "
-                        f"expected {jsonc.describe_type(expected_type())}, "
-                        f"found {jsonc.describe_type(value)}"
+                        f"'{jsonc.format_key_path(key_path[: depth + 1])}' in "
+                        f"'{os.path.relpath(self.filepath)}' must be "
+                        f"{jsonc.describe_type(expected_type())}, "
+                        f"not {jsonc.describe_type(value)}."
                     )
 
             section = value
@@ -343,6 +347,8 @@ class VsCodeFile:
                 allowed_statuses=(0,),
             )
         except Error as error:
-            raise Error(f"'{os.path.relpath(self.filepath)}': {error}") from None
+            raise Error(
+                f"'{os.path.relpath(self.filepath)}' cannot be formatted: {error}"
+            ) from None
 
         return process.stdout
