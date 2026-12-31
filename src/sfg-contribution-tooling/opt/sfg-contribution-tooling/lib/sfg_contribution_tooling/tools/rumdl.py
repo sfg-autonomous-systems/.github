@@ -70,11 +70,6 @@ class Rumdl(Tool):
         return [*args, "--no-cache", "--color", options.color]
 
     @override
-    def _names_fixed_files(self, process: Binary.Process) -> bool:
-        # Not in all output formats, such as the one for GitHub.
-        return re.search(r"^Fixed: ", process.plain_stdout, re.MULTILINE) is not None
-
-    @override
     def _get_status(self, process: Binary.Process) -> Tool.Status:
         # Happens for a single file next to a configuration file that excludes it, which
         # rumdl only applies to that file alone.

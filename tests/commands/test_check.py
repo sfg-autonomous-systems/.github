@@ -435,9 +435,8 @@ class CheckFixTest(CheckTestCase):
                     content if is_reported else clean_content,
                 )
 
-        # These tools do not name the files they change.
-        for command in ("ruff format", "dprint", "gersemi", "clang-format"):
-            self.assertIn(f"== {command} ==\n{SAMPLES[command][0]}\n", output)
+                if not is_reported:
+                    self.assertIn(f"== {command} ==\nChanged files:\n{path}\n", output)
 
     def test_only_changed_files_are_named(self) -> None:
         """Neither formatted files nor those with syntax errors are named."""
@@ -460,8 +459,12 @@ class CheckFixTest(CheckTestCase):
         )
         self.assertEqual(statuses["ruff format"], "findings")
         self.assertEqual(statuses["dprint"], "findings")
-        self.assertIn("== ruff format ==\na/changed.py\nscript\n2 files", output)
-        self.assertIn("== dprint ==\na/changed.json\nError formatting", output)
+        self.assertIn(
+            "== ruff format ==\nChanged files:\na/changed.py\nscript\n\n2 files", output
+        )
+        self.assertIn(
+            "== dprint ==\nChanged files:\na/changed.json\n\nError formatting", output
+        )
         self.assertNotIn("\nformatted.", output)
 
     def test_output_format_does_not_change_the_result(self) -> None:
@@ -477,7 +480,9 @@ class CheckFixTest(CheckTestCase):
                 ):
                     statuses, output = self.run_tools("check", "--fix", *args)
                     self.assertEqual(statuses[command], "fixed")
-                    self.assertIn(f"== {command} ==\n{directory}{path}\n", output)
+                    self.assertIn(
+                        f"== {command} ==\nChanged files:\n{directory}{path}\n", output
+                    )
                     self.assertEqual(
                         (self.directory / directory / path).read_text(), clean_content
                     )
@@ -542,7 +547,9 @@ class CheckFixTest(CheckTestCase):
         self.assertEqual(statuses["dprint"], "fixed")
         self.assertEqual(statuses["shellcheck"], "passed")
         self.assertEqual(statuses["shfmt"], "fixed")
-        self.assertIn("== dprint ==\na\nb.json\nc.json\nd\n/e.json\n", output)
+        self.assertIn(
+            "== dprint ==\nChanged files:\na\nb.json\nc.json\nd\n/e.json\n", output
+        )
         self.assertEqual(
             (self.directory / "a\nb.json").read_text(), SAMPLES["dprint"][2]
         )

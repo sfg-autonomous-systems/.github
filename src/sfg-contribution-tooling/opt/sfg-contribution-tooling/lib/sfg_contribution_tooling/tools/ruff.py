@@ -148,11 +148,6 @@ class Ruff(Tool):
         return [*args, *self._get_common_args(options)]
 
     @override
-    def _names_fixed_files(self, process: Binary.Process) -> bool:
-        # The linter lists its fixes by file, but not in all output formats.
-        return re.search(r"\bFixed \d+ error", process.plain_stdout) is not None
-
-    @override
     def _get_status(self, process: Binary.Process) -> Tool.Status:
         # Happens if the configuration file excludes all passed files.
         if process.exit_status == 0 and "No Python files found" in process.plain_stderr:

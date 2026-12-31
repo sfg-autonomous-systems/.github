@@ -151,8 +151,7 @@ class Tool(abc.ABC):
     ) -> Result:
         """Check files, and fix what can be fixed safely if the options say so.
 
-        After a fix, names the changed files in front of the output, unless the tool
-        does so itself.
+        After a fix, names the changed files in front of the output.
 
         Args:
             command: One of the commands of the tool.
@@ -193,14 +192,11 @@ class Tool(abc.ABC):
         if not changed_filepaths:
             return result
 
-        names = (
-            ""
-            if any(map(self._names_fixed_files, processes))
-            else "".join(f"{filepath}\n" for filepath in changed_filepaths)
-        )
+        names = "".join(f"{filepath}\n" for filepath in changed_filepaths)
+        output = "".join(process.output for process in processes)
         return self.Result(
             self.Status.Fixed if result.status is self.Status.Passed else result.status,
-            names + "".join(process.output for process in processes),
+            f"Changed files:\n{names}" + (f"\n{output}" if output else ""),
         )
 
     @staticmethod
@@ -285,10 +281,6 @@ class Tool(abc.ABC):
             All of the files, unless the tool overrides this.
         """
         return filepaths
-
-    def _names_fixed_files(self, process: Binary.Process) -> bool:
-        """Check whether the output of a fix already names the files it changed."""
-        return False
 
     def _create_file_argument(self, filepath: Path) -> str:
         """Create the argument that passes a file to the tool."""
