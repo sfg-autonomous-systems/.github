@@ -935,10 +935,32 @@ class CheckPathsTest(CheckTestCase):
         for directory in ("a", "a/nested"):
             self.run_git("init", "--quiet", directory=directory)
 
-        self.assert_checked(expected=["a/"])
-        output = self.run_cli("check", "--scope", "lint", expected_status=1).stdout
-        self.assertIn(f"\na/{path}:", output)
-        self.assertNotIn(f"a/vendored/{path}", output)
+        # The paths in the output are relative to the repository.
+        output = self.run_cli("check", expected_status=1).stdout
+        self.assertNotIn("ignored/", output)
+        self.assertNotIn("nested/", output)
+        self.assertNotIn("vendored/", output)
+
+        for command, (path, _, _) in SAMPLES.items():
+            section = output.partition(f"== {command} in a ==\n")[2]
+            self.assertIn(path, section.partition("\n== ")[0])
+
+    def test_repositories_in_a_workspace_use_their_configuration_files(self) -> None:
+        """Files outside of the repositories use those of the workspace."""
+        shutil.rmtree(self.directory / ".git")
+        self.write_file("types.py", SAMPLES["ty"][1])
+
+        for directory, level in (("a", "ignore"), ("b", "error")):
+            self.write_file(
+                f"{directory}/ty.toml", f'[rules]\ninvalid-assignment = "{level}"\n'
+            )
+            self.write_file(f"{directory}/types.py", SAMPLES["ty"][1])
+            self.run_git("init", "--quiet", directory=directory)
+
+        output = self.run_cli("check", expected_status=1).stdout
+        self.assertIn("== ty in . ==", output)
+        self.assertNotIn("== ty in a ==", output)
+        self.assertIn("== ty in b ==", output)
 
     def test_workflows_in_subdirectories_are_skipped(self) -> None:
         """GitHub does not run them, so they are not even checked if passed."""

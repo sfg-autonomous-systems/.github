@@ -19,8 +19,8 @@ if TYPE_CHECKING:
 class Repository:
     """The part of a repository that the check command runs on.
 
-    A directory that is not in a git repository, such as a workspace, counts as one too.
-    The files that the repositories in it ignore are left out, and their submodules.
+    A directory that is not in a git repository, such as a workspace, counts as one too,
+    but without the repositories in it. Those are repositories of their own.
     """
 
     root: Path
@@ -53,13 +53,15 @@ class Repository:
         """Find the repositories the paths are in.
 
         A path in a submodule belongs to the submodule, as it is a repository of its
-        own. Symlinks are skipped, except for those to directories.
+        own. The same applies to repositories in a workspace. Symlinks are skipped,
+        except for those to directories.
 
         Args:
             paths: The passed filepaths and directories.
 
         Returns:
-            The repositories, in the order of the paths.
+            The repositories, in the order of the paths, followed by those found in the
+            passed directories.
 
         Raises:
             Error: If a path does not exist or git fails.
@@ -97,11 +99,26 @@ class Repository:
             else:
                 repository.explicit_filepaths.add(relative_path)
 
-        for root, repository in repositories.items():
+        for root, repository in list(repositories.items()):
             if root in git_roots:
-                repository._find_files_with_git()
-            else:
-                repository._find_files_without_git()
+                continue
+
+            # Each repository in a workspace is checked on its own, so that the tools
+            # use its configuration files.
+            nested_roots = repository._find_files_without_git()
+
+            # Without files of its own, only ruff would still search the workspace.
+            if nested_roots and not repository.filepaths:
+                del repositories[root]
+
+            for nested_root in sorted(nested_roots):
+                git_roots.add(nested_root)
+                repositories.setdefault(
+                    nested_root, cls(nested_root)
+                ).explicit_directories.add(Path())
+
+        for root in git_roots:
+            repositories[root]._find_files_with_git()
 
         return list(repositories.values())
 
@@ -196,20 +213,21 @@ class Repository:
 
         return {Path(path) for path in os.fsdecode(result.stdout).split("\0") if path}
 
-    def _find_files_without_git(self) -> None:
+    def _find_files_without_git(self) -> list[Path]:
+        """Find the files outside of git repositories.
+
+        Returns:
+            The roots of the repositories in the passed directories.
+        """
         found_paths = list(self.explicit_filepaths)
+        nested_roots: list[Path] = []
 
         for directory in self.explicit_directories:
             for parent, subdirectory_names, names in os.walk(self.root / directory):
                 if ".git" in (*subdirectory_names, *names) and self._find_git_root(
                     Path(parent)
                 ) == Path(parent):
-                    repository = Repository(Path(parent), {Path()})
-                    repository._find_files_with_git()
-                    found_paths += [
-                        (repository.root / path).relative_to(self.root)
-                        for path in repository.filepaths
-                    ]
+                    nested_roots.append(Path(parent))
                     subdirectory_names.clear()
                     continue
 
@@ -221,6 +239,7 @@ class Repository:
                 ]
 
         self._add_files(found_paths)
+        return nested_roots
 
     def _add_files(self, found_paths: Iterable[Path]) -> None:
         for path in found_paths:
