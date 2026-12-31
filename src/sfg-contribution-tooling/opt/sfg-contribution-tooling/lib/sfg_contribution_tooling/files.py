@@ -28,14 +28,14 @@ def read_bytes(filepath: Path) -> bytes:
     try:
         return filepath.read_bytes()
     except OSError as error:
-        raise Error(f"{os.path.relpath(filepath)}: {describe_error(error)}") from None
+        raise Error(f"'{os.path.relpath(filepath)}': {describe_error(error)}") from None
 
 
 def read_text(filepath: Path) -> str:
     try:
         return filepath.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as error:
-        raise Error(f"{os.path.relpath(filepath)}: {describe_error(error)}") from None
+        raise Error(f"'{os.path.relpath(filepath)}': {describe_error(error)}") from None
 
 
 def read_shebang(filepath: Path) -> set[str]:
@@ -86,6 +86,6 @@ def write(filepath: Path, content: str | bytes, verb: str, note: str = "") -> No
         else:
             filepath.write_text(content, encoding="utf-8")
     except OSError as error:
-        raise Error(f"{os.path.relpath(filepath)}: {describe_error(error)}") from None
+        raise Error(f"'{os.path.relpath(filepath)}': {describe_error(error)}") from None
 
-    print(f"{verb} {os.path.relpath(filepath)}{note}")
+    print(f"{verb} '{os.path.relpath(filepath)}'{note}")

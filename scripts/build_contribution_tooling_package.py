@@ -225,7 +225,9 @@ def download_file(url: str, sha256: str) -> bytes:
     checksum = hashlib.sha256(content).hexdigest()
 
     if checksum != sha256:
-        sys.exit(f"Error: The checksum of {url} is {checksum}, but {sha256} is pinned.")
+        sys.exit(
+            f"Error: The checksum of '{url}' is '{checksum}', but '{sha256}' is pinned."
+        )
 
     return content
 
@@ -342,7 +344,7 @@ def write_version(staging_directory: Path) -> None:
     content = constants_file.read_text()
 
     if VERSION_PLACEHOLDER not in content:
-        sys.exit(f"Error: '{VERSION_PLACEHOLDER}' is missing in {CONSTANTS_FILE}.")
+        sys.exit(f"Error: '{VERSION_PLACEHOLDER}' is missing in '{CONSTANTS_FILE}'.")
 
     constants_file.write_text(
         content.replace(VERSION_PLACEHOLDER, f'VERSION = "{match[1]}"')

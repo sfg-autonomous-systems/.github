@@ -50,7 +50,7 @@ class InitCommand(Command):
         directory = Path(args.directory)
 
         if not directory.is_dir():
-            raise Error(f"{os.path.relpath(directory)}: not a directory")
+            raise Error(f"'{os.path.relpath(directory)}': not a directory")
 
         selected_language_setups = self._language_setups.select(args.languages)
         configuration_files = ConfigurationFiles.combine(selected_language_setups)

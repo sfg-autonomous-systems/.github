@@ -37,7 +37,7 @@ class DocsTest(CliTestCase):
             if line.startswith("  ") and not line.startswith("   ")
         ]
 
-        self.assertEqual(listed, TOPICS)
+        self.assertEqual(listed, [f"'{topic}'" for topic in TOPICS])
 
     def test_docs_lists_descriptions(self) -> None:
         """Every listed topic has a description of one sentence below its title."""

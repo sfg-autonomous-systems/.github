@@ -51,9 +51,8 @@ class ExtensionInstaller:
             return
 
         try:
-            answer = input(
-                f"Install {', '.join(extensions)} with 'code --install-extension'? [y/N] "
-            )
+            names = ", ".join(f"'{extension}'" for extension in extensions)
+            answer = input(f"Install {names} with 'code --install-extension'? [y/N] ")
         except (EOFError, KeyboardInterrupt):
             print()
             answer = ""

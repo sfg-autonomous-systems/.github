@@ -107,6 +107,7 @@ class Command(abc.ABC):
             names: Names the option can choose.
             help_text_prefix: Start of the help text, which the names are appended to.
         """
+        choices = ", ".join(f"'{name}'" for name in names)
 
         def parse_names(value: str) -> list[str]:
             selected_names = list(dict.fromkeys(value.split()))
@@ -117,9 +118,10 @@ class Command(abc.ABC):
             unknown = [name for name in selected_names if name not in names]
 
             if unknown:
+                unknown_text = ", ".join(f"'{name}'" for name in unknown)
                 raise argparse.ArgumentTypeError(
                     f"unknown {noun if len(unknown) == 1 else f'{noun}s'} "
-                    f"{', '.join(unknown)} (choose from {', '.join(names)})"
+                    f"{unknown_text} (choose from {choices})"
                 )
 
             return selected_names
@@ -128,7 +130,7 @@ class Command(abc.ABC):
             option,
             type=parse_names,
             metavar=f'"{noun.upper()} ..."',
-            help=f"{help_text_prefix}: {', '.join(names)}",
+            help=f"{help_text_prefix}: {choices}",
         )
 
     @abc.abstractmethod

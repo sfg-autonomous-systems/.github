@@ -61,6 +61,6 @@ class FileKind(enum.Enum):
                 return FileKind.Devcontainer
             case _:
                 raise Error(
-                    f"{os.path.relpath(filepath)}: expected a file named "
+                    f"'{os.path.relpath(filepath)}': expected a file named "
                     "'settings.json', 'extensions.json', 'devcontainer.json' or '.devcontainer.json'"
                 )

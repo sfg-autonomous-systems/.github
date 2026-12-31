@@ -164,13 +164,15 @@ class DocsRenderer:
         for line in text.splitlines(keepends=True):
             if line.strip() == self._OMIT_START:
                 if is_omitting:
-                    raise Error(f"{self._topic}: '{self._OMIT_START}' is already open")
+                    raise Error(
+                        f"'{self._topic}': '{self._OMIT_START}' is already open"
+                    )
 
                 is_omitting = True
             elif line.strip() == self._OMIT_END:
                 if not is_omitting:
                     raise Error(
-                        f"{self._topic}: '{self._OMIT_END}' has no '{self._OMIT_START}'"
+                        f"'{self._topic}': '{self._OMIT_END}' has no '{self._OMIT_START}'"
                     )
 
                 is_omitting = False
@@ -179,7 +181,7 @@ class DocsRenderer:
 
         if is_omitting:
             raise Error(
-                f"{self._topic}: '{self._OMIT_START}' has no '{self._OMIT_END}'"
+                f"'{self._topic}': '{self._OMIT_START}' has no '{self._OMIT_END}'"
             )
 
         return "".join(kept)

@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 from sfg_contribution_tooling import constants, files
 from sfg_contribution_tooling.binary import Binary
+from sfg_contribution_tooling.style import Style
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
@@ -192,11 +193,12 @@ class Tool(abc.ABC):
         if not changed_filepaths:
             return result
 
-        names = "".join(f"{filepath}\n" for filepath in changed_filepaths)
+        names = "".join(f"- '{filepath}'\n" for filepath in changed_filepaths)
         output = "".join(process.output for process in processes)
+        label = Style.Bold.apply("Changed files:", has_colors=options.has_colors)
         return self.Result(
             self.Status.Fixed if result.status is self.Status.Passed else result.status,
-            f"Changed files:\n{names}" + (f"\n{output}" if output else ""),
+            f"{label}\n{names}" + (f"\n{output}" if output else ""),
         )
 
     @staticmethod

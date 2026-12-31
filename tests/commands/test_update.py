@@ -102,7 +102,7 @@ class UpdateTest(CliTestCase):
         )
 
         self.assertIn(
-            'customLocalFormatters.formatters: missing {"command"', result.stderr
+            "'customLocalFormatters.formatters': missing {\"command\"", result.stderr
         )
         self.assertNotIn("gersemi", result.stderr)
 

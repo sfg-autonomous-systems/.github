@@ -45,7 +45,7 @@ class DocsCommand(Command):
 
         for topic in self._docs.topics:
             description = self._docs.get_description(topic)
-            print(f"  {topic}")
+            print(f"  '{topic}'")
             print(
                 description_indent + description
                 if width is None
@@ -62,10 +62,11 @@ class DocsCommand(Command):
 
     @override
     def _add_arguments(self, parser: argparse.ArgumentParser) -> None:
+        topics = ", ".join(f"'{topic}'" for topic in self._docs.topics)
         parser.add_argument(
             "topic",
             nargs="?",
             choices=self._docs.topics,
             metavar="TOPIC",
-            help=f"topic to print: {', '.join(self._docs.topics)}",
+            help=f"topic to print: {topics}",
         )

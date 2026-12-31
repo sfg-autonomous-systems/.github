@@ -45,14 +45,14 @@ class LanguageSetups:
         try:
             raw_setups, _ = jsonc.parse(text)
         except Error as error:
-            raise Error(f"{os.path.relpath(filepath)}: {error}") from None
+            raise Error(f"'{os.path.relpath(filepath)}': {error}") from None
 
         if (
             not isinstance(raw_setups, dict)
             or constants.GENERAL_LANGUAGE_KEY not in raw_setups
         ):
             raise Error(
-                f"{filepath}: expected an object with a '{constants.GENERAL_LANGUAGE_KEY}' entry"
+                f"'{filepath}': expected an object with a '{constants.GENERAL_LANGUAGE_KEY}' entry"
             )
 
         try:
@@ -61,7 +61,7 @@ class LanguageSetups:
                 for key, raw_setup in raw_setups.items()
             ]
         except Error as error:
-            raise Error(f"{filepath}: {error}") from None
+            raise Error(f"'{filepath}': {error}") from None
 
         # The general setup comes first wherever it is in the language setups file.
         setups.sort(key=lambda setup: setup.key != constants.GENERAL_LANGUAGE_KEY)

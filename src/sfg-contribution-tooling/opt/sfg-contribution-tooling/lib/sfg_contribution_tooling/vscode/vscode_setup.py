@@ -98,8 +98,8 @@ class VsCodeSetup:
 
                 if origin.strategy != strategy:
                     raise Error(
-                        f"{constants.LANGUAGE_SETUPS_FILE}: "
-                        f"{jsonc.format_key_path(key_path)}: "
+                        f"'{constants.LANGUAGE_SETUPS_FILE}': "
+                        f"'{jsonc.format_key_path(key_path)}': "
                         f"'{origin.language}' and '{language_setup.key}' "
                         f"differ in the '{constants.APPEND_MARKER}' marker"
                     )
@@ -116,8 +116,8 @@ class VsCodeSetup:
                 )
             except SettingConflictError as error:
                 raise Error(
-                    f"{constants.LANGUAGE_SETUPS_FILE}: "
-                    f"{jsonc.format_key_path(error.key_path)}: "
+                    f"'{constants.LANGUAGE_SETUPS_FILE}': "
+                    f"'{jsonc.format_key_path(error.key_path)}': "
                     f"'{origins[error.key_path].language}' and "
                     f"'{language_setup.key}' have different values"
                 ) from None

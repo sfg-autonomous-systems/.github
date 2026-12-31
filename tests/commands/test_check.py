@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import pty
 import shutil
 import subprocess
 import sys
@@ -97,6 +98,43 @@ class CheckTest(CheckTestCase):
         for command, (path, _, _) in SAMPLES.items():
             self.assertIn(f"== {command} ==", output)
             self.assertIn(path, output)
+
+    def test_output_is_only_colored_in_a_terminal(self) -> None:
+        """The headings and statuses are styled, unless 'NO_COLOR' is set."""
+        self.write_file("syntax.json", "{\n")
+
+        for no_color in ("", "1"):
+            self.write_file("format.py", SAMPLES["ruff format"][1])
+            terminal, output_file = pty.openpty()
+
+            with (
+                self.subTest(no_color=no_color),
+                open(terminal, "rb", buffering=0) as terminal_file,
+                mock.patch.dict(os.environ, {"NO_COLOR": no_color}),
+            ):
+                # The output is small enough for the buffer of the terminal.
+                subprocess.run(
+                    [PROGRAM_NAME, "check", "--fix", "--scope", "format"],
+                    cwd=self.directory,
+                    stdout=output_file,
+                    check=False,
+                )
+                output = terminal_file.read(65536).decode()
+                os.close(output_file)
+
+                if no_color:
+                    self.assertNotIn("\x1b", output)
+                    continue
+
+                for text in (
+                    "\x1b[1m== ruff format ==\x1b[0m",
+                    "\x1b[1mChanged files:\x1b[0m",
+                    "\x1b[1m== Summary ==\x1b[0m",
+                    "ty              \x1b[2mskipped\x1b[0m",
+                    "ruff format     \x1b[32mfixed\x1b[0m",
+                    "dprint          \x1b[33mfindings\x1b[0m",
+                ):
+                    self.assertIn(text, output)
 
     def test_syntax_errors_are_findings(self) -> None:
         """A file that cannot be parsed is a finding, not a failure of the tool."""
@@ -193,7 +231,7 @@ class CheckTest(CheckTestCase):
             ["ruff check", "rumdl", "shellcheck"],
         )
         self.assertIn(
-            "unknown tool nope",
+            "unknown tool 'nope'",
             self.run_cli("check", "--skip", "nope", expected_status=2).stderr,
         )
 
@@ -333,7 +371,7 @@ class CheckTest(CheckTestCase):
     def test_missing_path_is_a_failure(self) -> None:
         """A path that does not exist has status 2, as status 1 stands for findings."""
         result = self.run_cli("check", "missing", expected_status=2)
-        self.assertIn("missing: no such file or directory", result.stderr)
+        self.assertIn("'missing': no such file or directory", result.stderr)
 
     def test_pyflakes_of_the_machine_is_not_used(self) -> None:
         """The findings of actionlint do not depend on the programs in 'PATH'."""
@@ -436,7 +474,9 @@ class CheckFixTest(CheckTestCase):
                 )
 
                 if not is_reported:
-                    self.assertIn(f"== {command} ==\nChanged files:\n{path}\n", output)
+                    self.assertIn(
+                        f"== {command} ==\nChanged files:\n- '{path}'\n", output
+                    )
 
     def test_only_changed_files_are_named(self) -> None:
         """Neither formatted files nor those with syntax errors are named."""
@@ -460,12 +500,14 @@ class CheckFixTest(CheckTestCase):
         self.assertEqual(statuses["ruff format"], "findings")
         self.assertEqual(statuses["dprint"], "findings")
         self.assertIn(
-            "== ruff format ==\nChanged files:\na/changed.py\nscript\n\n2 files", output
+            "== ruff format ==\nChanged files:\n- 'a/changed.py'\n- 'script'\n\n2 files",
+            output,
         )
         self.assertIn(
-            "== dprint ==\nChanged files:\na/changed.json\n\nError formatting", output
+            "== dprint ==\nChanged files:\n- 'a/changed.json'\n\nError formatting",
+            output,
         )
-        self.assertNotIn("\nformatted.", output)
+        self.assertNotIn("- 'formatted.", output)
 
     def test_output_format_does_not_change_the_result(self) -> None:
         """Changed files are noticed and named in a format that leaves them out."""
@@ -481,7 +523,8 @@ class CheckFixTest(CheckTestCase):
                     statuses, output = self.run_tools("check", "--fix", *args)
                     self.assertEqual(statuses[command], "fixed")
                     self.assertIn(
-                        f"== {command} ==\nChanged files:\n{directory}{path}\n", output
+                        f"== {command} ==\nChanged files:\n- '{directory}{path}'\n",
+                        output,
                     )
                     self.assertEqual(
                         (self.directory / directory / path).read_text(), clean_content
@@ -548,7 +591,8 @@ class CheckFixTest(CheckTestCase):
         self.assertEqual(statuses["shellcheck"], "passed")
         self.assertEqual(statuses["shfmt"], "fixed")
         self.assertIn(
-            "== dprint ==\nChanged files:\na\nb.json\nc.json\nd\n/e.json\n", output
+            "== dprint ==\nChanged files:\n- 'a\nb.json'\n- 'c.json'\n- 'd\n/e.json'\n",
+            output,
         )
         self.assertEqual(
             (self.directory / "a\nb.json").read_text(), SAMPLES["dprint"][2]
@@ -635,7 +679,7 @@ class CheckPathsTest(CheckTestCase):
         )
         self.assertEqual(statuses["ruff format"], "findings")
         self.assertEqual(statuses["shfmt"], "no files")
-        self.assertIn("== ruff format in mod ==", output)
+        self.assertIn("== ruff format in 'mod' ==", output)
 
     def test_symlinks_into_submodules_are_not_followed(self) -> None:
         """A link into a submodule is skipped, even if it is not checked out."""
@@ -949,7 +993,7 @@ class CheckPathsTest(CheckTestCase):
         self.assertNotIn("vendored/", output)
 
         for command, (path, _, _) in SAMPLES.items():
-            section = output.partition(f"== {command} in a ==\n")[2]
+            section = output.partition(f"== {command} in 'a' ==\n")[2]
             self.assertIn(path, section.partition("\n== ")[0])
 
     def test_repositories_in_a_workspace_use_their_configuration_files(self) -> None:
@@ -965,9 +1009,9 @@ class CheckPathsTest(CheckTestCase):
             self.run_git("init", "--quiet", directory=directory)
 
         output = self.run_cli("check", expected_status=1).stdout
-        self.assertIn("== ty in . ==", output)
-        self.assertNotIn("== ty in a ==", output)
-        self.assertIn("== ty in b ==", output)
+        self.assertIn("== ty in '.' ==", output)
+        self.assertNotIn("== ty in 'a' ==", output)
+        self.assertIn("== ty in 'b' ==", output)
 
     def test_workflows_in_subdirectories_are_skipped(self) -> None:
         """GitHub does not run them, so they are not even checked if passed."""

@@ -77,7 +77,7 @@ class Repository:
                 continue
 
             if not path.exists():
-                raise Error(f"{path}: no such file or directory")
+                raise Error(f"'{path}': no such file or directory")
 
             resolved_path = path.resolve()
             is_directory = resolved_path.is_dir()

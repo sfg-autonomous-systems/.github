@@ -62,9 +62,8 @@ class LanguageSetup:
             vscode_setup = VsCodeSetup.from_raw(extensions, raw_settings)
         except InvalidValueError as error:
             error_key_path = jsonc.format_key_path((*key_path, *error.key_path))
-            raise Error(
-                f"{key}: invalid setup: {f'{error_key_path}: ' if error_key_path else ''}{error.reason}"
-            ) from None
+            location = f"'{error_key_path}': " if error_key_path else ""
+            raise Error(f"'{key}': invalid setup: {location}{error.reason}") from None
 
         return cls(key, configuration_files, vscode_setup)
 

@@ -113,7 +113,7 @@ class LanguageSetupsTest(unittest.TestCase):
     def test_marker_on_scalar_fails(self) -> None:
         """Only objects and arrays can be appended to."""
         self.assert_read_fails(
-            "ides.vscode.settings.>>editor.formatOnSave: the '>>' marker needs an "
+            "'ides.vscode.settings.>>editor.formatOnSave': the '>>' marker needs an "
             "object or an array, found a boolean",
             first={">>editor.formatOnSave": True},
         )

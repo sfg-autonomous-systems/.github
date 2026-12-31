@@ -48,7 +48,7 @@ class VsCodeFile:
         try:
             data, has_comments = jsonc.parse(text)
         except Error as error:
-            raise Error(f"{os.path.relpath(filepath)}: {error}") from None
+            raise Error(f"'{os.path.relpath(filepath)}': {error}") from None
 
         return cls(filepath, kind, data, has_comments)
 
@@ -75,7 +75,7 @@ class VsCodeFile:
             case FileKind.Extensions:
                 text = vscode_setup.extensions_to_string()
             case FileKind.Devcontainer:
-                raise Error(f"{os.path.relpath(filepath)}: cannot be created")
+                raise Error(f"'{os.path.relpath(filepath)}': cannot be created")
 
         data, _ = jsonc.parse(text)
         file = cls(filepath, kind, data, has_comments=False)
@@ -117,7 +117,7 @@ class VsCodeFile:
         if extensions is not None and self.kind.extensions_key_path is not None:
             key_path = jsonc.format_key_path(self.kind.extensions_key_path)
             differences.extend(
-                f"{key_path}: missing {jsonc.format_value(extension)}"
+                f"'{key_path}': missing {jsonc.format_value(extension)}"
                 for extension in self._find_missing_extensions(extensions, vscode_setup)
             )
 
@@ -139,7 +139,7 @@ class VsCodeFile:
         try:
             settings, extensions = self._get_sections(create=True)
         except UnexpectedTypeError as error:
-            raise Error(f"{os.path.relpath(self.filepath)}: {error}") from None
+            raise Error(f"'{os.path.relpath(self.filepath)}': {error}") from None
 
         if settings is not None:
             vscode_setup.merge_into(settings)
@@ -151,7 +151,7 @@ class VsCodeFile:
 
     def report(self, differences: list[str]) -> None:
         for difference in differences:
-            print(f"{os.path.relpath(self.filepath)}: {difference}", file=sys.stderr)
+            print(f"'{os.path.relpath(self.filepath)}': {difference}", file=sys.stderr)
 
     def write(self) -> None:
         """Write the file if it was created or merged, noting any comments it lost.
@@ -204,7 +204,7 @@ class VsCodeFile:
             vscode_setup: Setup holding the merge strategies.
 
         Returns:
-            The differences, each reading 'key: difference'.
+            The differences, each starting with the key in quotes.
         """
         differences = []
 
@@ -215,7 +215,7 @@ class VsCodeFile:
             current = file_settings.get(key)
 
             if key not in file_settings:
-                differences.append(f"{formatted_path}: missing")
+                differences.append(f"'{formatted_path}': missing")
             elif (
                 strategy is MergeStrategy.Append
                 and isinstance(current, dict)
@@ -232,12 +232,12 @@ class VsCodeFile:
                 and isinstance(value, list)
             ):
                 differences.extend(
-                    f"{formatted_path}: missing {jsonc.format_value(item)}"
+                    f"'{formatted_path}': missing {jsonc.format_value(item)}"
                     for item in jsonc.find_missing_items(current, value)
                 )
             elif not jsonc.are_equal(current, value):
                 differences.append(
-                    f"{formatted_path}: "
+                    f"'{formatted_path}': "
                     f"{jsonc.format_value(current)}, expected {jsonc.format_value(value)}"
                 )
 
@@ -306,7 +306,7 @@ class VsCodeFile:
 
                 if not isinstance(value, expected_type):
                     raise UnexpectedTypeError(
-                        f"{jsonc.format_key_path(key_path[: depth + 1])}: "
+                        f"'{jsonc.format_key_path(key_path[: depth + 1])}': "
                         f"expected {jsonc.describe_type(expected_type())}, "
                         f"found {jsonc.describe_type(value)}"
                     )
@@ -343,6 +343,6 @@ class VsCodeFile:
                 allowed_statuses=(0,),
             )
         except Error as error:
-            raise Error(f"{os.path.relpath(self.filepath)}: {error}") from None
+            raise Error(f"'{os.path.relpath(self.filepath)}': {error}") from None
 
         return process.stdout

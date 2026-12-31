@@ -11,6 +11,7 @@ from sfg_contribution_tooling.commands.command import Command
 from sfg_contribution_tooling.compatibility import override
 from sfg_contribution_tooling.errors import Error
 from sfg_contribution_tooling.repository import Repository
+from sfg_contribution_tooling.style import Style
 from sfg_contribution_tooling.tools import (
     Actionlint,
     ClangFormat,
@@ -55,6 +56,14 @@ class CheckCommand(Command):
         Shfmt(),
         Actionlint(),
     )
+    _STATUS_STYLES: ClassVar[dict[Tool.Status, Style]] = {
+        Tool.Status.Skipped: Style.Dim,
+        Tool.Status.NoFiles: Style.Dim,
+        Tool.Status.Passed: Style.Green,
+        Tool.Status.Fixed: Style.Green,
+        Tool.Status.Findings: Style.Yellow,
+        Tool.Status.Failed: Style.Red,
+    }
 
     @override
     def run(self, args: argparse.Namespace) -> int:
@@ -97,7 +106,7 @@ class CheckCommand(Command):
                     options,
                     # The paths in the output are relative to the repository root.
                     heading_suffix=(
-                        f" in {os.path.relpath(repository.root)}"
+                        f" in '{os.path.relpath(repository.root)}'"
                         if len(repositories) > 1
                         else ""
                     ),
@@ -163,7 +172,10 @@ class CheckCommand(Command):
 
         for command, result in results.items():
             if result.output:
-                print(f"== {command}{heading_suffix} ==\n{result.output}")
+                heading = Style.Bold.apply(
+                    f"== {command}{heading_suffix} ==", has_colors=options.has_colors
+                )
+                print(f"{heading}\n{result.output}")
 
         return results
 
@@ -176,10 +188,13 @@ class CheckCommand(Command):
         cls, results: dict[str, Tool.Result], options: Tool.Options
     ) -> None:
         width = max(map(len, results)) + 4
-        print("== Summary ==")
+        print(Style.Bold.apply("== Summary ==", has_colors=options.has_colors))
 
         for command, result in results.items():
-            print(f"{command:<{width}}{result.status.value}")
+            status = cls._STATUS_STYLES[result.status].apply(
+                result.status.value, has_colors=options.has_colors
+            )
+            print(f"{command:<{width}}{status}")
 
         if not options.fix and any(
             results[command].status is Tool.Status.Findings
