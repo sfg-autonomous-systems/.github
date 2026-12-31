@@ -99,18 +99,7 @@ class CheckCommand(Command):
         # All tools run even if one fails.
         for tool, commands in selected_commands.items():
             results_per_repository = [
-                self._run_tool(
-                    tool,
-                    commands,
-                    repository,
-                    options,
-                    # The paths in the output are relative to the repository root.
-                    heading_suffix=(
-                        f" in '{os.path.relpath(repository.root)}'"
-                        if len(repositories) > 1
-                        else ""
-                    ),
-                )
+                self._run_tool(tool, commands, repository, options)
                 for repository in repositories
                 if commands
             ]
@@ -138,8 +127,6 @@ class CheckCommand(Command):
         commands: list[str],
         repository: Repository,
         options: Tool.Options,
-        *,
-        heading_suffix: str,
     ) -> dict[str, Tool.Result]:
         """Run commands of a tool on a repository and print their output.
 
@@ -148,7 +135,6 @@ class CheckCommand(Command):
             commands: The commands.
             repository: The repository.
             options: The options.
-            heading_suffix: Text to append to the headings.
 
         Returns:
             The result of each command.
@@ -172,8 +158,10 @@ class CheckCommand(Command):
 
         for command, result in results.items():
             if result.output:
+                # The paths in the output are relative to the repository root.
                 heading = Style.Bold.apply(
-                    f"== {command}{heading_suffix} ==", has_colors=options.has_colors
+                    f"== {command} in '{os.path.relpath(repository.root)}' ==",
+                    has_colors=options.has_colors,
                 )
                 print(f"{heading}\n{result.output}")
 

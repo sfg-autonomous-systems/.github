@@ -96,7 +96,7 @@ class CheckTest(CheckTestCase):
         self.assertEqual(statuses, dict.fromkeys(SAMPLES, "findings"))
 
         for command, (path, _, _) in SAMPLES.items():
-            self.assertIn(f"== {command} ==", output)
+            self.assertIn(f"== {command} in '.' ==", output)
             self.assertIn(path, output)
 
     def test_output_is_only_colored_in_a_terminal(self) -> None:
@@ -127,7 +127,7 @@ class CheckTest(CheckTestCase):
                     continue
 
                 for text in (
-                    "\x1b[1m== ruff format ==\x1b[0m",
+                    "\x1b[1m== ruff format in '.' ==\x1b[0m",
                     "\x1b[1mChanged files:\x1b[0m",
                     "\x1b[1m== Summary ==\x1b[0m",
                     "ty              \x1b[2mskipped\x1b[0m",
@@ -285,7 +285,7 @@ class CheckTest(CheckTestCase):
             statuses, output = self.run_tools("check", expected_status=1)
 
         self.assertEqual(statuses["ruff check"], "findings")
-        self.assertIn("== ruff check ==\nF401", output)
+        self.assertIn("== ruff check in '.' ==\nF401", output)
         self.assertEqual(self.hash_files(), files)
 
     def test_diff_is_left_out_if_nothing_can_be_fixed(self) -> None:
@@ -307,7 +307,7 @@ class CheckTest(CheckTestCase):
         self.write_file("script", "#!/usr/bin/env zsh\necho  ${1}\n")
         statuses, output = self.run_tools("check", expected_status=1)
         self.assertEqual(statuses["shellcheck"], "no files")
-        self.assertIn("== shfmt ==\na.zsh\nscript\n", output)
+        self.assertIn("== shfmt in '.' ==\na.zsh\nscript\n", output)
 
         self.run_cli("init")
         self.write_file("bash.zsh", SAMPLES["shellcheck"][1])
@@ -355,7 +355,9 @@ class CheckTest(CheckTestCase):
         statuses, output = self.run_tools("check")
 
         self.assertEqual(statuses["rumdl"], "passed")
-        self.assertRegex(output, r"(?s)== rumdl ==\n.*Unknown option for rule MD013")
+        self.assertRegex(
+            output, r"(?s)== rumdl in '\.' ==\n.*Unknown option for rule MD013"
+        )
 
     def test_warnings_of_ruff_are_shown_with_a_diff(self) -> None:
         """Only the summary of the formatter is left out, not a warning next to it."""
@@ -365,7 +367,7 @@ class CheckTest(CheckTestCase):
         statuses, output = self.run_tools("check", "--diff", "--scope", "format")
 
         self.assertEqual(statuses["ruff format"], "passed")
-        self.assertIn("== ruff format ==\nwarning: ", output)
+        self.assertIn("== ruff format in '.' ==\nwarning: ", output)
         self.assertNotIn("already formatted", output)
 
     def test_missing_path_is_a_failure(self) -> None:
@@ -475,7 +477,7 @@ class CheckFixTest(CheckTestCase):
 
                 if not is_reported:
                     self.assertIn(
-                        f"== {command} ==\nChanged files:\n- '{path}'\n", output
+                        f"== {command} in '.' ==\nChanged files:\n- '{path}'\n", output
                     )
 
     def test_only_changed_files_are_named(self) -> None:
@@ -500,11 +502,11 @@ class CheckFixTest(CheckTestCase):
         self.assertEqual(statuses["ruff format"], "findings")
         self.assertEqual(statuses["dprint"], "findings")
         self.assertIn(
-            "== ruff format ==\nChanged files:\n- 'a/changed.py'\n- 'script'\n\n2 files",
+            "== ruff format in '.' ==\nChanged files:\n- 'a/changed.py'\n- 'script'\n\n2 files",
             output,
         )
         self.assertIn(
-            "== dprint ==\nChanged files:\n- 'a/changed.json'\n\nError formatting",
+            "== dprint in '.' ==\nChanged files:\n- 'a/changed.json'\n\nError formatting",
             output,
         )
         self.assertNotIn("- 'formatted.", output)
@@ -523,7 +525,7 @@ class CheckFixTest(CheckTestCase):
                     statuses, output = self.run_tools("check", "--fix", *args)
                     self.assertEqual(statuses[command], "fixed")
                     self.assertIn(
-                        f"== {command} ==\nChanged files:\n- '{directory}{path}'\n",
+                        f"== {command} in '.' ==\nChanged files:\n- '{directory}{path}'\n",
                         output,
                     )
                     self.assertEqual(
@@ -591,7 +593,7 @@ class CheckFixTest(CheckTestCase):
         self.assertEqual(statuses["shellcheck"], "passed")
         self.assertEqual(statuses["shfmt"], "fixed")
         self.assertIn(
-            "== dprint ==\nChanged files:\n- 'a\nb.json'\n- 'c.json'\n- 'd\n/e.json'\n",
+            "== dprint in '.' ==\nChanged files:\n- 'a\nb.json'\n- 'c.json'\n- 'd\n/e.json'\n",
             output,
         )
         self.assertEqual(
@@ -617,7 +619,9 @@ class CheckPathsTest(CheckTestCase):
             if command == "actionlint":
                 continue
 
-            section = output.partition(f"== {command} ==\n")[2].partition("\n== ")[0]
+            section = output.partition(f"== {command} in '.' ==\n")[2].partition(
+                "\n== "
+            )[0]
 
             for directory in ("", "a/", "a/b/", "a/mod/", "mod/", "ignored/"):
                 with self.subTest(args=args, command=command, directory=directory):
@@ -680,6 +684,28 @@ class CheckPathsTest(CheckTestCase):
         self.assertEqual(statuses["ruff format"], "findings")
         self.assertEqual(statuses["shfmt"], "no files")
         self.assertIn("== ruff format in 'mod' ==", output)
+
+    def test_headings_name_the_repository_relative_to_the_current_directory(
+        self,
+    ) -> None:
+        """The heading and a path in the output lead to the file from anywhere."""
+        self.write_file("a/format.py", SAMPLES["ruff format"][1])
+
+        for directory, args, root in (
+            (".", [], "."),
+            ("a", [], ".."),
+            ("..", [self.directory.name], self.directory.name),
+        ):
+            with self.subTest(directory=directory):
+                result = subprocess.run(
+                    [PROGRAM_NAME, "check", "--scope", "format", *args],
+                    cwd=self.directory / directory,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                section = result.stdout.partition(f"== ruff format in '{root}' ==\n")[2]
+                self.assertIn("a/format.py", section.partition("\n== ")[0])
 
     def test_symlinks_into_submodules_are_not_followed(self) -> None:
         """A link into a submodule is skipped, even if it is not checked out."""
@@ -862,7 +888,7 @@ class CheckPathsTest(CheckTestCase):
                 for command in commands:
                     with self.subTest(command=command, args=args):
                         self.assertEqual(statuses[command], "findings")
-                        section_output = output.partition(f"== {command} ==\n")[
+                        section_output = output.partition(f"== {command} in '.' ==\n")[
                             2
                         ].partition("\n== ")[0]
                         self.assertEqual(
