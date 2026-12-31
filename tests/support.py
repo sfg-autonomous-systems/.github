@@ -25,50 +25,6 @@ PROGRAM_NAME = "sfg-contribution-tooling"
 INSTALL_PREFIX = Path("/opt/sfg-contribution-tooling")
 CONFIG_DIRECTORY = INSTALL_PREFIX / "share" / "config"
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
-# A file with findings for each command of the tools, and the same file without them.
-SAMPLES = {
-    "ruff check": (
-        "lint.py",
-        "from __future__ import annotations\n\nimport os\n",
-        "from __future__ import annotations\n",
-    ),
-    "ruff format": (
-        "format.py",
-        "from __future__ import annotations\n\nx = [1,2]\n",
-        "from __future__ import annotations\n\nx = [1, 2]\n",
-    ),
-    "ty": (
-        "types.py",
-        'from __future__ import annotations\n\nx: int = "a"\n',
-        "from __future__ import annotations\n\nx: int = 1\n",
-    ),
-    "rumdl": ("README.md", "# Title\n\n\n\nText\n", "# Title\n\nText\n"),
-    "dprint": ("data.json", '{"a":1}\n', '{ "a": 1 }\n'),
-    "gersemi": ("CMakeLists.txt", "PROJECT( x )\n", "project(x)\n"),
-    "clang-format": ("main.cpp", "int  x;\n", "int x;\n"),
-    "shellcheck": (
-        "lint.sh",
-        "#!/usr/bin/env bash\necho ${1}\n",
-        '#!/usr/bin/env bash\necho "${1}"\n',
-    ),
-    "shfmt": (
-        "format",
-        "#!/usr/bin/env bash\nif true;then echo; fi\n",
-        "#!/usr/bin/env bash\nif true; then echo; fi\n",
-    ),
-    "actionlint": (
-        ".github/workflows/ci.yaml",
-        "on: push\njobs:\n  a:\n    steps: []\n",
-        "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: ls\n",
-    ),
-}
-# The tools whose findings are only reported.
-REPORTING_COMMANDS = ("ty", "shellcheck", "actionlint")
-# The variables that make the tools create annotations in a workflow.
-GITHUB_OUTPUT_FORMAT = {
-    "RUFF_OUTPUT_FORMAT": "github",
-    "RUMDL_OUTPUT_FORMAT": "github",
-}
 
 
 class CliTestCase(unittest.TestCase):
@@ -168,8 +124,16 @@ class CheckTestCase(CliTestCase):
         self.run_git("init", "--quiet")
         self.run_cli("init")
 
-    def write_samples(self, *, has_findings: bool) -> None:
-        for path, content, clean_content in SAMPLES.values():
+    def write_samples(
+        self, samples: dict[str, tuple[str, str, str]], *, has_findings: bool
+    ) -> None:
+        """Write the sample file of each command.
+
+        Args:
+            samples: Path, content with findings and clean content, by command.
+            has_findings: Whether to write the content with findings.
+        """
+        for path, content, clean_content in samples.values():
             self.write_file(path, content if has_findings else clean_content)
 
     def run_tools(
