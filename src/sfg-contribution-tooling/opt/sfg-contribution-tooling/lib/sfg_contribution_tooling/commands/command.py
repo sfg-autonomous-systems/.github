@@ -102,7 +102,7 @@ class Command(abc.ABC):
 
         Args:
             parser: Parser of the command.
-            option: The option, such as "--languages".
+            option: The option, such as '--languages'.
             noun: What a name stands for, in the singular.
             names: Names the option can choose.
             help_text_prefix: Start of the help text, which the names are appended to.

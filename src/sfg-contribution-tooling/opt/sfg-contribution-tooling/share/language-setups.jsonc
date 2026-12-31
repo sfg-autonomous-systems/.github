@@ -1,16 +1,16 @@
 // Everything that sfg-contribution-tooling sets up for each language, keyed by the value of its
-// '--languages' option. "general" is always set up.
+// '--languages' option. 'general' is always set up.
 //
-// configurationFiles:  The files copied from '/opt/sfg-contribution-tooling/share/config/'.
-// ides:                The setup of each IDE, which is optional.
-//   vscode.extensions: The VS Code extensions added to the recommendations.
-//   vscode.settings:   The VS Code settings, merged by the marker in front of each key:
-//                        "key":   Replaces the existing value. Languages that set the key must
-//                                 give it the same value.
-//                        ">>key": Appends to the existing value, which must be an object or an
-//                                 array. Objects merge key by key. Arrays get the items they
-//                                 lack. The values of all languages are combined.
-//                      Every instance of a key, nested ones included, must use the same marker.
+// 'configurationFiles':  The files copied from '/opt/sfg-contribution-tooling/share/config/'.
+// 'ides':                The setup of each IDE, which is optional.
+//   'vscode.extensions': The VS Code extensions added to the recommendations.
+//   'vscode.settings':   The VS Code settings, merged by the marker in front of each key:
+//                          'key':   Replaces the existing value. Languages that set the key must
+//                                   give it the same value.
+//                          '>>key': Appends to the existing value, which must be an object or an
+//                                   array. Objects merge key by key. Arrays get the items they
+//                                   lack. The values of all languages are combined.
+//                        Every instance of a key, nested ones included, must use the same marker.
 {
     "general": {
         "configurationFiles": [],

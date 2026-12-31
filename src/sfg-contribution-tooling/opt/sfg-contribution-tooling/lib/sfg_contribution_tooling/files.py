@@ -72,7 +72,7 @@ def write(filepath: Path, content: str | bytes, verb: str, note: str = "") -> No
     Args:
         filepath: File to write.
         content: Bytes, or text to write as UTF-8.
-        verb: Word starting the printed line, such as "Created".
+        verb: Word starting the printed line, such as 'Created'.
         note: Text appended to the printed line.
 
     Raises:

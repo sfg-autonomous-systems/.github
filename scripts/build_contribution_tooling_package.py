@@ -316,7 +316,7 @@ def write_control(
         )
     )
     dprint_plugins = ", ".join(f"{plugin.name} {plugin.version}" for plugin in plugins)
-    # "Package" stays the first field, the extended description follows the synopsis.
+    # 'Package' stays the first field, the extended description follows the synopsis.
     lines.insert(1, f"Architecture: {architecture}")
     lines.append(f" Installs {tools} to /{BINARY_DIRECTORY}")
     lines.append(
@@ -358,7 +358,7 @@ def normalize_permissions(staging_directory: Path) -> None:
         staging_directory: Root of the package being built.
     """
     for path in [staging_directory, *staging_directory.rglob("*")]:
-        # is_dir() and chmod() follow symlinks, which would change their targets on
+        # 'is_dir()' and 'chmod()' follow symlinks, which would change their targets on
         # this machine.
         if path.is_symlink():
             continue

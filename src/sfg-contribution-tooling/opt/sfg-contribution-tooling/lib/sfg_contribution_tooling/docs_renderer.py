@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 class DocsRenderer:
     """Writes the links of one topic as plain text, parsing the topic with rumdl.
 
-    A link becomes "text (target)", or the quoted target alone if its text is the
+    A link becomes 'text (target)', or the quoted target alone if its text is the
     target. The target is the docs command of another topic, the path of an
     installed file or a URL. Links to sections of the same topic keep only their
     text, and images only their alt text.
@@ -216,13 +216,13 @@ class DocsRenderer:
         """Rewrite an inline link or image.
 
         Args:
-            link: The link, "[text](destination)" with an optional title, or the
-                image, "![alt](source)".
+            link: The link, '[text](destination)' with an optional title, or the
+                image, '![alt](source)'.
 
         Returns:
             The link as plain text, or the alt text of the image.
         """
-        # The destination cannot contain "](", the text can, e.g. in a code span.
+        # The destination cannot contain '](', the text can, e.g. in a code span.
         text, _, destination = (
             link.removeprefix("!").removeprefix("[").removesuffix(")").rpartition("](")
         )

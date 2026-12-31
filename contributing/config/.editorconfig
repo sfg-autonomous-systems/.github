@@ -1,13 +1,13 @@
 root = true
 
-# The options under [[shell]] apply to all shell scripts, even those without a file extension.
+# The options under '[[shell]]' apply to all shell scripts, even those without a file extension.
 # Only shfmt understands this section. 'mads-hartmann.bash-ide-vscode' ignores it and takes the
 # indentation from the VS Code settings.
 [[shell]]
 indent_style = space
 indent_size = 4
 
-# The options under [*] are for shell scripts too, but are placed here so
+# The options under '[*]' are for shell scripts too, but are placed here so
 # 'mads-hartmann.bash-ide-vscode' respects them. They are specific to shfmt,
 # so other tools ignore them in all other files.
 [*]
