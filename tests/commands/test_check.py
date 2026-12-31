@@ -355,6 +355,24 @@ class CheckTest(CheckTestCase):
 
         self.assertEqual(statuses["actionlint"], "passed")
 
+    def test_conda_environment_is_not_a_virtual_environment(self) -> None:
+        """Only a conda environment in 'VIRTUAL_ENV' is ignored, not a broken one."""
+        self.write_file("a.py", SAMPLES["ty"][2])
+        self.write_file("conda/conda-meta/history", "")
+        (self.directory / "broken").mkdir()
+
+        for name, status in (("conda", "passed"), ("broken", "failed")):
+            with (
+                self.subTest(name=name),
+                mock.patch.dict(
+                    os.environ, {"VIRTUAL_ENV": str(self.directory / name)}
+                ),
+            ):
+                statuses, _ = self.run_tools(
+                    "check", "a.py", expected_status=2 if status == "failed" else 0
+                )
+                self.assertEqual(statuses["ty"], status)
+
     def test_closed_pipe_ends_without_a_traceback(self) -> None:
         """A reader that stops early, such as 'head', causes no error message."""
         for closes_stderr in (False, True):

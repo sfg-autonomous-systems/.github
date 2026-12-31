@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar
+import os
+from pathlib import Path
+from typing import ClassVar
 
+from sfg_contribution_tooling.binary import Binary
 from sfg_contribution_tooling.compatibility import override
 from sfg_contribution_tooling.tools.tool import Tool
-
-if TYPE_CHECKING:
-    from sfg_contribution_tooling.binary import Binary
 
 
 class Ty(Tool):
@@ -22,6 +22,15 @@ class Ty(Tool):
         suffixes=(".ipynb", ".py", ".pyi"), interpreters=("python",)
     )
     _MAX_FILES_PER_CALL = 5000
+
+    def __init__(self) -> None:
+        super().__init__()
+        virtual_environment = os.environ.get("VIRTUAL_ENV")
+
+        # Some programs also set the 'VIRTUAL_ENV' variable for conda environments,
+        # which ty rejects. So we unset it if we are in a conda environment.
+        if virtual_environment and Path(virtual_environment, "conda-meta").is_dir():
+            self._binary = Binary(self.NAME, {"VIRTUAL_ENV": None})
 
     @override
     def _get_check_args(self, command: str, options: Tool.Options) -> list[str]:
