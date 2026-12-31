@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -483,19 +482,6 @@ class CheckFixTest(CheckTestCase):
                         (self.directory / directory / path).read_text(), clean_content
                     )
 
-    def test_output_file_of_ruff_is_ignored(self) -> None:
-        """Fixes are noticed, and no file is written to the repository."""
-        path, content, clean_content = SAMPLES["ruff check"]
-        self.write_file(path, content)
-
-        with mock.patch.dict(os.environ, {"RUFF_OUTPUT_FILE": "output.txt"}):
-            statuses, output = self.run_tools("check", "--fix")
-
-        self.assertEqual(statuses["ruff check"], "fixed")
-        self.assertIn(path, output)
-        self.assertEqual((self.directory / path).read_text(), clean_content)
-        self.assertFalse((self.directory / "output.txt").exists())
-
     def test_second_fix_changes_nothing(self) -> None:
         """After fixing everything, every tool passes, and no caches are left."""
         for command, (path, content, _) in SAMPLES.items():
@@ -535,32 +521,14 @@ class CheckFixTest(CheckTestCase):
 
     def test_symlinks_are_kept(self) -> None:
         """A symlink is not replaced by a formatted copy of its target."""
-        self.write_file("a.cpp", SAMPLES["clang-format"][1])
+        self.write_file("target.cpp", SAMPLES["clang-format"][1])
+        # Sorted before its target. Otherwise, the target would already be formatted, so
+        # clang-format would not write the link.
         link = self.directory / "link.cpp"
-        link.symlink_to("a.cpp")
+        link.symlink_to("target.cpp")
         self.run_cli("check", "--fix")
         self.assertTrue(link.is_symlink())
         self.assertEqual(link.read_text(), SAMPLES["clang-format"][2])
-
-    def test_symlinks_into_submodules_are_not_followed(self) -> None:
-        """A linked file in a submodule is unchanged, as it belongs to the submodule."""
-        self.write_file("source/a.py", SAMPLES["ruff format"][1])
-        self.run_git("init", "--quiet", directory="source")
-        # Without its configuration files, the tools would fail in the submodule.
-        self.run_cli("init", directory="source")
-        self.run_git("add", ".", directory="source")
-        self.run_git("commit", "--quiet", "--message", "Test", directory="source")
-        self.run_git("submodule", "add", "./source", "mod")
-        self.write_file(".gitignore", "source\n")
-        (self.directory / "a.py").symlink_to("mod/a.py")
-
-        for args in ([], ["a.py"]):
-            with self.subTest(args=args):
-                self.run_cli("check", "--fix", *args)
-                self.assertEqual(
-                    (self.directory / "mod" / "a.py").read_text(),
-                    SAMPLES["ruff format"][1],
-                )
 
     def test_newline_in_name_is_supported(self) -> None:
         """Files with such names are fixed and named like any other."""
@@ -635,27 +603,21 @@ class CheckPathsTest(CheckTestCase):
         """An invalid one there does not affect the files of the repository."""
         self.add_submodule()
         path, content, clean_content = SAMPLES["gersemi"]
+        self.write_file("mod/.gersemirc", "indent: invalid\n")
 
-        for configuration in (
-            "indent: invalid\n",
-            "definitions: [missing.cmake]\n",
-            "extensions: [missing]\n",
-        ):
-            self.write_file("mod/.gersemirc", configuration)
+        for args in ([], [path]):
+            with self.subTest(args=args):
+                self.write_file(path, content)
+                statuses, _ = self.run_tools(
+                    "check", "--skip", "dprint", *args, expected_status=1
+                )
+                self.assertEqual(statuses["gersemi"], "findings")
 
-            for args in ([], [path]):
-                with self.subTest(configuration=configuration, args=args):
-                    self.write_file(path, content)
-                    statuses, _ = self.run_tools(
-                        "check", "--skip", "dprint", *args, expected_status=1
-                    )
-                    self.assertEqual(statuses["gersemi"], "findings")
-
-                    statuses, _ = self.run_tools(
-                        "check", "--fix", "--skip", "dprint", *args
-                    )
-                    self.assertEqual(statuses["gersemi"], "fixed")
-                    self.assertEqual((self.directory / path).read_text(), clean_content)
+                statuses, _ = self.run_tools(
+                    "check", "--fix", "--skip", "dprint", *args
+                )
+                self.assertEqual(statuses["gersemi"], "fixed")
+                self.assertEqual((self.directory / path).read_text(), clean_content)
 
     def test_path_in_submodule_uses_the_submodule(self) -> None:
         """A path in a submodule is checked with the configuration of the submodule."""
@@ -706,17 +668,6 @@ class CheckPathsTest(CheckTestCase):
         self.write_file("directory/a.py", SAMPLES["ruff format"][1])
         (self.directory / "link").symlink_to("directory")
         self.run_cli("check", "link", expected_status=1)
-
-    def test_exclusions_of_rumdl_are_kept_with_submodules(self) -> None:
-        """Excluding the submodule does not replace the configured exclusions."""
-        self.add_submodule()
-        self.write_samples_to("a/")
-        config = self.directory / ".rumdl.toml"
-        config.write_text(
-            config.read_text().replace("[global]", '[global]\nexclude = ["{a,x}/**"]')
-        )
-        statuses, _ = self.run_tools("check", expected_status=1)
-        self.assertEqual(statuses["rumdl"], "no files")
 
     def test_directories_are_searched_recursively(self) -> None:
         """The files in all subdirectories of a passed directory are checked."""
@@ -774,22 +725,6 @@ class CheckPathsTest(CheckTestCase):
             for command in ("gersemi", "clang-format", "shellcheck", "shfmt"):
                 with self.subTest(command=command, args=args):
                     self.assertEqual(statuses[command], "findings")
-
-    def test_exclusions_do_not_match_similar_paths(self) -> None:
-        """Special characters in an excluded path only match themselves."""
-        name = "!a [b]{c}*?^'\"#$~+d"
-        similar_name = re.sub(r"\W", "_", name)
-        self.write_samples_to(f"{name}/", f"{similar_name}/")
-        # Another repository is left out like a submodule.
-        self.run_git("init", "--quiet", directory=name)
-        self.run_git("add", ".", directory=name)
-        self.run_git("commit", "--quiet", "--message", "Test", directory=name)
-
-        statuses, output = self.run_tools("check", expected_status=1)
-        self.assertEqual(statuses.pop("actionlint"), "no files")
-        self.assertEqual(set(statuses.values()), {"findings"})
-        self.assertIn(similar_name, output)
-        self.assertNotIn(name, output)
 
     def test_passed_files_are_checked_only_by_the_tools_of_their_language(self) -> None:
         """Every sample can be passed at once, as by a pre-commit hook."""

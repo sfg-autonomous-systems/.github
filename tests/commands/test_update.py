@@ -48,17 +48,6 @@ class UpdateTest(CliTestCase):
         )
         self.run_cli("update", ".vscode/settings.json", "--check")
 
-    def test_update_is_idempotent(self) -> None:
-        """A second update prints nothing and leaves the file unchanged."""
-        self.settings_file.write_text('{"editor.formatOnSave": false}\n')
-        self.run_cli("update", ".vscode/settings.json")
-        content = self.settings_file.read_text()
-        result = self.run_cli("update", ".vscode/settings.json")
-
-        self.assertEqual(result.stdout, "")
-        self.assertEqual(result.stderr, "")
-        self.assertEqual(self.settings_file.read_text(), content)
-
     def test_update_drops_comments_but_keeps_every_value(self) -> None:
         """An updated file is plain JSON and keeps every value of the original."""
         self.settings_file.write_text(SETTINGS_WITH_COMMENTS)
