@@ -4,7 +4,7 @@ import os
 from typing import TYPE_CHECKING
 
 from sfg_contribution_tooling import constants, files, jsonc
-from sfg_contribution_tooling.errors import Error
+from sfg_contribution_tooling.errors import Error, InvalidValueError
 from sfg_contribution_tooling.language_setup import LanguageSetup
 from sfg_contribution_tooling.vscode.vscode_setup import VsCodeSetup
 
@@ -45,14 +45,16 @@ class LanguageSetups:
         try:
             raw_setups, _ = jsonc.parse(text)
         except Error as error:
-            raise Error(f"{os.path.relpath(filepath)}: {error}") from None
+            raise Error(
+                f"'{os.path.relpath(filepath)}' cannot be parsed: {error}."
+            ) from None
 
         if (
             not isinstance(raw_setups, dict)
             or constants.GENERAL_LANGUAGE_KEY not in raw_setups
         ):
             raise Error(
-                f"{filepath}: expected an object with a '{constants.GENERAL_LANGUAGE_KEY}' entry"
+                f"'{filepath}' must contain an object with a '{constants.GENERAL_LANGUAGE_KEY}' entry."
             )
 
         try:
@@ -60,8 +62,11 @@ class LanguageSetups:
                 LanguageSetup.from_raw(key, raw_setup)
                 for key, raw_setup in raw_setups.items()
             ]
-        except Error as error:
-            raise Error(f"{filepath}: {error}") from None
+        except InvalidValueError as error:
+            raise Error(
+                f"'{jsonc.format_key_path(error.key_path)}' in '{filepath}' "
+                f"{error.reason}."
+            ) from None
 
         # The general setup comes first wherever it is in the language setups file.
         setups.sort(key=lambda setup: setup.key != constants.GENERAL_LANGUAGE_KEY)

@@ -8,6 +8,6 @@ from pathlib import Path
 # Resolves the symlink in /usr/bin, which is how the script is usually called.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
 
-from sfg_contribution_tooling.__main__ import main
+from sfg_contribution_tooling.__main__ import main  # ty: ignore[unresolved-import]
 
 sys.exit(main())

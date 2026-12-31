@@ -98,10 +98,10 @@ class VsCodeSetup:
 
                 if origin.strategy != strategy:
                     raise Error(
-                        f"{constants.LANGUAGE_SETUPS_FILE}: "
-                        f"{jsonc.format_key_path(key_path)}: "
                         f"'{origin.language}' and '{language_setup.key}' "
-                        f"differ in the '{constants.APPEND_MARKER}' marker"
+                        f"differ in the '{constants.APPEND_MARKER}' marker of "
+                        f"'{jsonc.format_key_path(key_path)}' in "
+                        f"'{constants.LANGUAGE_SETUPS_FILE}'."
                     )
 
             # The strategies of the language match those combined so far, as checked
@@ -116,10 +116,10 @@ class VsCodeSetup:
                 )
             except SettingConflictError as error:
                 raise Error(
-                    f"{constants.LANGUAGE_SETUPS_FILE}: "
-                    f"{jsonc.format_key_path(error.key_path)}: "
                     f"'{origins[error.key_path].language}' and "
-                    f"'{language_setup.key}' have different values"
+                    f"'{language_setup.key}' have different values for "
+                    f"'{jsonc.format_key_path(error.key_path)}' in "
+                    f"'{constants.LANGUAGE_SETUPS_FILE}'."
                 ) from None
 
         strategies = {key_path: origin.strategy for key_path, origin in origins.items()}
@@ -169,19 +169,19 @@ class VsCodeSetup:
         settings: dict[str, Any] = {}
 
         for raw_key, value in raw_settings.items():
-            strategy, key = MergeStrategy.from_key(raw_key)
+            strategy, key = MergeStrategy.split_key(raw_key)
 
             if key in settings:
                 raise InvalidValueError(
                     (raw_key,),
-                    f"given with and without the '{constants.APPEND_MARKER}' marker",
+                    f"is given with and without the '{constants.APPEND_MARKER}' marker",
                 )
 
             if strategy is MergeStrategy.Append and not isinstance(value, (dict, list)):
                 raise InvalidValueError(
                     (raw_key,),
-                    f"the '{constants.APPEND_MARKER}' marker needs an object or an "
-                    f"array, found {jsonc.describe_type(value)}",
+                    f"has the '{constants.APPEND_MARKER}' marker, so it must be an "
+                    f"object or an array, not {jsonc.describe_type(value)}",
                 )
 
             value_path = (*key_path, key)

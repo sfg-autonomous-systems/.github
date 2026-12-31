@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from sfg_contribution_tooling.commands.command import Command
+from sfg_contribution_tooling.compatibility import override
 from sfg_contribution_tooling.vscode.extension_installer import ExtensionInstaller
 from sfg_contribution_tooling.vscode.file_kind import FileKind
 from sfg_contribution_tooling.vscode.vscode_file import VsCodeFile
@@ -19,9 +20,9 @@ if TYPE_CHECKING:
 class UpdateCommand(Command):
     """Merges the settings and extensions into VS Code files, or only checks them."""
 
-    name = "update"
-    help = "merge the settings and extensions into existing VS Code files"
-    description = textwrap.dedent("""\
+    NAME = "update"
+    HELP = "merge the settings and extensions into existing VS Code files"
+    DESCRIPTION = textwrap.dedent("""\
         Merges the settings and extensions of the chosen languages into existing
         'settings.json', 'extensions.json' and 'devcontainer.json' files. Merges those
         of all languages unless '--languages' is given.
@@ -35,6 +36,7 @@ class UpdateCommand(Command):
     def __init__(self, language_setups: LanguageSetups) -> None:
         self._language_setups = language_setups
 
+    @override
     def run(self, args: argparse.Namespace) -> int:
         vscode_setup = VsCodeSetup.combine(self._language_setups.select(args.languages))
         unique_filepaths: dict[Path, Path] = {}
@@ -84,6 +86,7 @@ class UpdateCommand(Command):
 
         return 0
 
+    @override
     def _add_arguments(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
             "files",

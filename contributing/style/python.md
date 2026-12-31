@@ -10,11 +10,11 @@ Semantic coding standards for Python. See [Code Style & Tooling Guidelines](../c
 
 ```python
 class AgentRegistry:
-    max_agents: int = 10
+    MAX_AGENTS: int = 10
 ```
 
 ## Naming Conventions
 
 - **Modules:** Use `snake_case`.
 - **Internal/Private Variables and Methods:** Use `snake_case` prefixed with a single underscore `_` to denote that they are class internals.
-- **Global Constants:** Use `UPPER_SNAKE_CASE`.
+- **Constants:** Use `UPPER_SNAKE_CASE`, both for global constants and for constants in classes. Prefix internal ones with a single underscore `_`.

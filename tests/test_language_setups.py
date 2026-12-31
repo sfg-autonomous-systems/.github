@@ -4,17 +4,13 @@ from __future__ import annotations
 
 import importlib
 import json
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
 
-from tests.support import INSTALL_PREFIX
+from tests.support import override
 
-# The installed package is not on the module search path, so it is imported from its
-# installation directory.
-sys.path.insert(0, str(INSTALL_PREFIX / "lib"))
 errors = importlib.import_module("sfg_contribution_tooling.errors")
 language_setups = importlib.import_module("sfg_contribution_tooling.language_setups")
 merge_strategy = importlib.import_module(
@@ -39,6 +35,7 @@ def make_setup(settings: dict[str, Any]) -> dict[str, Any]:
 
 
 class LanguageSetupsTest(unittest.TestCase):
+    @override
     def setUp(self) -> None:
         temporary_directory = tempfile.TemporaryDirectory()
         self.addCleanup(temporary_directory.cleanup)
@@ -116,8 +113,9 @@ class LanguageSetupsTest(unittest.TestCase):
     def test_marker_on_scalar_fails(self) -> None:
         """Only objects and arrays can be appended to."""
         self.assert_read_fails(
-            "ides.vscode.settings.>>editor.formatOnSave: the '>>' marker needs an "
-            "object or an array, found a boolean",
+            f"'first.ides.vscode.settings.>>editor.formatOnSave' in "
+            f"'{self.language_setups_file}' has the '>>' marker, so it must be an "
+            "object or an array, not a boolean.",
             first={">>editor.formatOnSave": True},
         )
 

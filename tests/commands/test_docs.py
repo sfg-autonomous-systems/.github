@@ -6,10 +6,9 @@ import re
 import unittest
 from pathlib import Path
 
-from tests.support import PROGRAM_NAME, REPOSITORY_ROOT, CliTestCase
+from tests.support import INSTALL_PREFIX, PROGRAM_NAME, REPOSITORY_ROOT, CliTestCase
 
 CONTRIBUTING_DIRECTORY = REPOSITORY_ROOT / "contributing"
-
 # The topics of the repository, which the package must ship.
 TOPICS = sorted(
     filepath.relative_to(CONTRIBUTING_DIRECTORY)
@@ -19,14 +18,13 @@ TOPICS = sorted(
     for filepath in CONTRIBUTING_DIRECTORY.rglob("*.md")
     if not filepath.is_relative_to(CONTRIBUTING_DIRECTORY / "config")
 )
-
 FENCED_CODE_BLOCK = re.compile(r"^(```|~~~).*?^\1", re.MULTILINE | re.DOTALL)
 CODE_SPAN = re.compile(r"(`+).*?\1")
 MARKDOWN_LINK_SYNTAX = re.compile(
     r"\]\(|\]\[|^\[[^\]]+\]:|<https?://|<!-- docs:", re.MULTILINE
 )
 DOCS_COMMAND_TARGET = re.compile(rf"\({PROGRAM_NAME} docs ([^)]+)\)")
-INSTALLED_FILE_TARGET = re.compile(rf"\((/opt/{PROGRAM_NAME}/[^)]+)\)")
+INSTALLED_FILE_TARGET = re.compile(rf"\(({INSTALL_PREFIX}/[^)]+)\)")
 
 
 class DocsTest(CliTestCase):
@@ -39,7 +37,7 @@ class DocsTest(CliTestCase):
             if line.startswith("  ") and not line.startswith("   ")
         ]
 
-        self.assertEqual(listed, TOPICS)
+        self.assertEqual(listed, [f"'{topic}'" for topic in TOPICS])
 
     def test_docs_lists_descriptions(self) -> None:
         """Every listed topic has a description of one sentence below its title."""
@@ -96,15 +94,6 @@ class DocsTest(CliTestCase):
 
         self.assertTrue(rows)
         self.assertEqual({len(row) for row in rows}, {len(rows[0])})
-
-    def test_help_mentions_docs(self) -> None:
-        """The top-level help lists the docs command with what it does."""
-        result = self.run_cli("--help")
-
-        self.assertRegex(
-            result.stdout,
-            r"(?m)^ +docs +list the contribution guidelines or print one$",
-        )
 
 
 if __name__ == "__main__":

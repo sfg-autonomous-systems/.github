@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import hashlib
+import importlib
 import re
 import shutil
 import subprocess
@@ -26,8 +27,21 @@ CONFIG_DIRECTORY = CONTRIBUTING_DIRECTORY / "config"
 TOOLS_FILE = REPOSITORY_ROOT / "src" / f"{PACKAGE_NAME}-tools.toml"
 INSTALL_PREFIX = Path("opt") / PACKAGE_NAME
 DOC_DIRECTORY = Path("usr") / "share" / "doc" / PACKAGE_NAME
-CONSTANTS_FILE = INSTALL_PREFIX / "lib" / "sfg_contribution_tooling" / "constants.py"
-VERSION_PLACEHOLDER = 'VERSION = "0.0.0"'
+LIBRARY_DIRECTORY = INSTALL_PREFIX / "lib"
+CONSTANTS_FILE = LIBRARY_DIRECTORY / "sfg_contribution_tooling" / "constants.py"
+
+# The package source mirrors the installed layout, so the constants of the CLI tell
+# where it looks for its files. Imported from here, its paths are absolute paths within
+# the package source.
+sys.path.insert(0, str(PACKAGE_SOURCE / LIBRARY_DIRECTORY))
+constants = importlib.import_module("sfg_contribution_tooling.constants")
+
+BINARY_DIRECTORY: Path = constants.BINARY_DIRECTORY.relative_to(PACKAGE_SOURCE)
+INSTALLED_CONFIG_DIRECTORY: Path = constants.CONFIG_DIRECTORY.relative_to(
+    PACKAGE_SOURCE
+)
+INSTALLED_DOCS_DIRECTORY: Path = constants.DOCS_DIRECTORY.relative_to(PACKAGE_SOURCE)
+VERSION_PLACEHOLDER = f'VERSION = "{constants.VERSION}"'
 
 
 @dataclass
@@ -174,7 +188,7 @@ def extract_wheel(
     with zipfile.ZipFile(wheel) as archive:
         names = archive.namelist()
         (binary,) = fnmatch.filter(names, package.binary)
-        target = staging_directory / INSTALL_PREFIX / "bin" / Path(binary).name
+        target = staging_directory / BINARY_DIRECTORY / Path(binary).name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(archive.read(binary))
         target.chmod(0o755)
@@ -211,7 +225,9 @@ def download_file(url: str, sha256: str) -> bytes:
     checksum = hashlib.sha256(content).hexdigest()
 
     if checksum != sha256:
-        sys.exit(f"Error: The checksum of {url} is {checksum}, but {sha256} is pinned.")
+        sys.exit(
+            f"Error: The checksum of '{url}' is '{checksum}', but '{sha256}' is pinned."
+        )
 
     return content
 
@@ -234,7 +250,7 @@ def download_github_release_binary(
         sys.exit(f"Error: No asset of '{binary.name}' is pinned for '{architecture}'.")
 
     url = binary.url.format(version=binary.version, asset=asset.name)
-    target = staging_directory / INSTALL_PREFIX / "bin" / binary.name
+    target = staging_directory / BINARY_DIRECTORY / binary.name
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(download_file(url, asset.sha256))
     target.chmod(0o755)
@@ -264,7 +280,7 @@ def copy_docs(staging_directory: Path) -> None:
     Args:
         staging_directory: Root of the package being built.
     """
-    docs_directory = staging_directory / INSTALL_PREFIX / "share" / "docs"
+    docs_directory = staging_directory / INSTALLED_DOCS_DIRECTORY
 
     for filepath in sorted(CONTRIBUTING_DIRECTORY.rglob("*.md")):
         if filepath.is_relative_to(CONFIG_DIRECTORY):
@@ -300,9 +316,9 @@ def write_control(
         )
     )
     dprint_plugins = ", ".join(f"{plugin.name} {plugin.version}" for plugin in plugins)
-    # "Package" stays the first field, the extended description follows the synopsis.
+    # 'Package' stays the first field, the extended description follows the synopsis.
     lines.insert(1, f"Architecture: {architecture}")
-    lines.append(f" Installs {tools} to /{INSTALL_PREFIX}/bin")
+    lines.append(f" Installs {tools} to /{BINARY_DIRECTORY}")
     lines.append(
         f" and the dprint plugins {dprint_plugins} to /{INSTALL_PREFIX}/share/dprint."
     )
@@ -325,13 +341,13 @@ def write_version(staging_directory: Path) -> None:
         sys.exit("Error: The control file has no 'Version' field.")
 
     constants_file = staging_directory / CONSTANTS_FILE
-    constants = constants_file.read_text()
+    content = constants_file.read_text()
 
-    if VERSION_PLACEHOLDER not in constants:
-        sys.exit(f"Error: '{VERSION_PLACEHOLDER}' is missing in {CONSTANTS_FILE}.")
+    if VERSION_PLACEHOLDER not in content:
+        sys.exit(f"Error: '{VERSION_PLACEHOLDER}' is missing in '{CONSTANTS_FILE}'.")
 
     constants_file.write_text(
-        constants.replace(VERSION_PLACEHOLDER, f'VERSION = "{match[1]}"')
+        content.replace(VERSION_PLACEHOLDER, f'VERSION = "{match[1]}"')
     )
 
 
@@ -342,7 +358,7 @@ def normalize_permissions(staging_directory: Path) -> None:
         staging_directory: Root of the package being built.
     """
     for path in [staging_directory, *staging_directory.rglob("*")]:
-        # is_dir() and chmod() follow symlinks, which would change their targets on
+        # 'is_dir()' and 'chmod()' follow symlinks, which would change their targets on
         # this machine.
         if path.is_symlink():
             continue
@@ -394,7 +410,7 @@ def main() -> None:
             download_plugin(plugin, staging_directory)
 
         shutil.copytree(
-            CONFIG_DIRECTORY, staging_directory / INSTALL_PREFIX / "share" / "config"
+            CONFIG_DIRECTORY, staging_directory / INSTALLED_CONFIG_DIRECTORY
         )
         copy_docs(staging_directory)
         write_version(staging_directory)

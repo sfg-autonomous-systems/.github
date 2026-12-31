@@ -79,7 +79,7 @@ See `sfg-contribution-tooling init --help` for what it does and its options.
 | Language                      | Tools                      | Extensions                                                                                            | Configuration Files                                                              | Language-Specific Style Guidelines |
 | ----------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------- |
 | C/C++                         | `clang-format`             | [`ms-vscode.cpptools`][cpptools]                                                                      | [`.clang-format`](config/.clang-format)                                          | [C/C++](style/c_cpp.md)            |
-| CMake                         | `gersemi`                  | [`ms-vscode.cmake-tools`][cmake-tools], [`jkillian.custom-local-formatters`][custom-local-formatters] |                                                                                  | [CMake](style/cmake.md)            |
+| CMake                         | `gersemi`                  | [`ms-vscode.cmake-tools`][cmake-tools], [`jkillian.custom-local-formatters`][custom-local-formatters] | [`.gersemirc`](config/.gersemirc)                                                | [CMake](style/cmake.md)            |
 | Dockerfile/JSON/TOML/XML/YAML | `dprint`                   | [`jkillian.custom-local-formatters`][custom-local-formatters]                                         | [`dprint.jsonc`](config/dprint.jsonc)                                            |                                    |
 | GitHub Actions                | `actionlint`, `shellcheck` | [`jimeh.actionlint`][actionlint]                                                                      |                                                                                  |                                    |
 | Markdown                      | `rumdl`                    | [`rvben.rumdl`][rumdl]                                                                                | [`.rumdl.toml`](config/.rumdl.toml)                                              |                                    |
@@ -103,3 +103,33 @@ The settings and extensions of each language are in [`language-setups.jsonc`](..
 
 > [!warning]
 > Configure each tool in exactly one place. Do not additionally add `[tool.ruff]`, `[tool.rumdl]`, or `[tool.ty]` sections to a `pyproject.toml`: `ruff.toml`, `.rumdl.toml`, and `ty.toml` take precedence and such sections are ignored.
+
+### Check & Fix a Repository
+
+The editor only applies the tools to the files you open. To run them on a whole repository, use:
+
+```bash
+sfg-contribution-tooling check       # Report findings without changing files.
+sfg-contribution-tooling check --fix # Format files and apply safe fixes.
+```
+
+See `sfg-contribution-tooling check --help` for the options and exit statuses.
+
+The results are the same as when running the tools directly, with the configuration files of the repository. Without a configuration file, most tools silently use their defaults.
+
+#### Exclude Files
+
+To exclude files, such as vendored or generated code, use the mechanism of each tool, as described in its documentation: [`clang-format`](https://clang.llvm.org/docs/ClangFormat.html#clang-format-ignore), [`dprint`](https://dprint.dev/config/#excludes), [`gersemi`](https://github.com/BlankSpruce/gersemi#usage), [`ruff`](https://docs.astral.sh/ruff/settings/#extend-exclude), [`rumdl`](https://rumdl.dev/global-settings/#exclude), [`shfmt`](https://github.com/mvdan/sh/blob/master/cmd/shfmt/shfmt.1.scd), [`ty`](https://docs.astral.sh/ty/reference/configuration/#exclude_1).
+
+`check` differs from the tools in the following aspects:
+
+- Submodules and other repositories inside the repository are skipped unless a path inside one is passed.
+- Symlinks are skipped, except for passed ones to directories.
+- Files that git ignores are skipped unless they are passed explicitly.
+- Settings that include or exclude files also apply to passed files. For `ruff` and `rumdl`, only those that exclude files apply if git ignores the file.
+- `ruff` and `ty` also check Python scripts without a suffix, which are found by their shebang.
+- `shellcheck` has no exclusions of its own, so it follows those of `shfmt`.
+- `shellcheck` skips zsh scripts, as it does not support them.
+- `actionlint` skips workflows in subdirectories of `.github/workflows`, as GitHub does not run them.
+
+Outside of a git repository, such as in a workspace directory with several repositories, the current directory counts as the root. Each repository in it is then checked as described above.

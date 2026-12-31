@@ -14,7 +14,7 @@ class MergeStrategy(enum.Enum):
     Append = "append"
 
     @classmethod
-    def from_key(cls, raw_key: str) -> tuple[MergeStrategy, str]:
+    def split_key(cls, raw_key: str) -> tuple[MergeStrategy, str]:
         """Split a key of the language setups file into its merge strategy and setting.
 
         Args:

@@ -5,7 +5,7 @@ from typing import Any
 
 from sfg_contribution_tooling import jsonc
 from sfg_contribution_tooling.configuration_files import ConfigurationFiles
-from sfg_contribution_tooling.errors import Error, InvalidValueError
+from sfg_contribution_tooling.errors import InvalidValueError
 from sfg_contribution_tooling.vscode.vscode_setup import VsCodeSetup
 
 
@@ -33,7 +33,8 @@ class LanguageSetup:
             The parsed setup.
 
         Raises:
-            Error: If the setup is invalid.
+            InvalidValueError: If the setup is invalid. Its key path starts with the key
+                of the setup.
         """
         # Keys leading to the object being read. This is used to augment
         # the key path of errors raised.
@@ -61,10 +62,7 @@ class LanguageSetup:
             key_path = (*key_path, "settings")
             vscode_setup = VsCodeSetup.from_raw(extensions, raw_settings)
         except InvalidValueError as error:
-            error_key_path = jsonc.format_key_path((*key_path, *error.key_path))
-            raise Error(
-                f"{key}: invalid setup: {f'{error_key_path}: ' if error_key_path else ''}{error.reason}"
-            ) from None
+            raise error.prefixed(key, *key_path) from None
 
         return cls(key, configuration_files, vscode_setup)
 
@@ -93,28 +91,27 @@ class LanguageSetup:
         """
         if not isinstance(raw_value, dict):
             raise InvalidValueError(
-                (), f"expected an object, found {jsonc.describe_type(raw_value)}"
+                (), f"must be an object, not {jsonc.describe_type(raw_value)}"
             )
 
         value: Any = raw_value
 
         if key not in value:
             if required:
-                raise InvalidValueError((key,), "missing")
+                raise InvalidValueError((key,), "is missing")
 
             return None
 
         value = value[key]
 
         if not isinstance(value, value_type):
-            found = jsonc.describe_type(value)
-        elif isinstance(value, list) and not all(
-            isinstance(item, str) for item in value
-        ):
-            found = "an array with other items than strings"
-        else:
-            return value
+            raise InvalidValueError(
+                (key,),
+                f"must be {jsonc.describe_type(value_type())}, "
+                f"not {jsonc.describe_type(value)}",
+            )
 
-        raise InvalidValueError(
-            (key,), f"expected {jsonc.describe_type(value_type())}, found {found}"
-        )
+        if isinstance(value, list) and not all(isinstance(item, str) for item in value):
+            raise InvalidValueError((key,), "must only contain strings")
+
+        return value

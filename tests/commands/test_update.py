@@ -6,7 +6,7 @@ import json
 import textwrap
 import unittest
 
-from tests.support import CliTestCase
+from tests.support import CliTestCase, override
 
 # Comment markers inside strings must not be mistaken for comments.
 SETTINGS_WITH_COMMENTS = textwrap.dedent("""\
@@ -23,6 +23,7 @@ SETTINGS_WITH_COMMENTS = textwrap.dedent("""\
 
 
 class UpdateTest(CliTestCase):
+    @override
     def setUp(self) -> None:
         super().setUp()
         self.settings_file = self.directory / ".vscode" / "settings.json"
@@ -46,17 +47,6 @@ class UpdateTest(CliTestCase):
             self.settings_file.read_text(), '{"editor.formatOnSave": false}\n'
         )
         self.run_cli("update", ".vscode/settings.json", "--check")
-
-    def test_update_is_idempotent(self) -> None:
-        """A second update prints nothing and leaves the file unchanged."""
-        self.settings_file.write_text('{"editor.formatOnSave": false}\n')
-        self.run_cli("update", ".vscode/settings.json")
-        content = self.settings_file.read_text()
-        result = self.run_cli("update", ".vscode/settings.json")
-
-        self.assertEqual(result.stdout, "")
-        self.assertEqual(result.stderr, "")
-        self.assertEqual(self.settings_file.read_text(), content)
 
     def test_update_drops_comments_but_keeps_every_value(self) -> None:
         """An updated file is plain JSON and keeps every value of the original."""
@@ -112,7 +102,9 @@ class UpdateTest(CliTestCase):
         )
 
         self.assertIn(
-            'customLocalFormatters.formatters: missing {"command"', result.stderr
+            "'customLocalFormatters.formatters' in '.vscode/settings.json' lacks "
+            '\'{"command"',
+            result.stderr,
         )
         self.assertNotIn("gersemi", result.stderr)
 

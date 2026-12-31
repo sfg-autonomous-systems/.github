@@ -1,10 +1,12 @@
 {
     "json": {
-        "indentWidth": 4 // Match the VS Code default.
+        "indentWidth": 4
     },
     "markup": {
-        "associations": ["!**/*", "**/*.{xml,urdf,xacro,srdf,sdf,world,launch}"], // Only XML, not HTML and its template languages.
-        "extensions": { // Format ROS robot description, simulation and launch files as XML.
+        // Only associate with XML, not HTML and its template languages.
+        "associations": ["!**/*", "**/*.{xml,urdf,xacro,srdf,sdf,world,launch}"],
+        // Format ROS robot description, simulation and launch files as XML.
+        "extensions": {
             "urdf": "xml",
             "xacro": "xml",
             "srdf": "xml",
@@ -14,7 +16,7 @@
         }
     },
     "toml": {
-        "indentWidth": 4 // Match the indentation of other languages.
+        "indentWidth": 4
     },
     "plugins": [
         "/opt/sfg-contribution-tooling/share/dprint/dockerfile.wasm",

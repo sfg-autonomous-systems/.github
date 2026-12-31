@@ -28,27 +28,56 @@ def read_bytes(filepath: Path) -> bytes:
     try:
         return filepath.read_bytes()
     except OSError as error:
-        raise Error(f"{os.path.relpath(filepath)}: {describe_error(error)}") from None
+        raise Error(
+            f"'{os.path.relpath(filepath)}' cannot be read: {describe_error(error)}."
+        ) from None
 
 
 def read_text(filepath: Path) -> str:
     try:
         return filepath.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as error:
-        raise Error(f"{os.path.relpath(filepath)}: {describe_error(error)}") from None
+        raise Error(
+            f"'{os.path.relpath(filepath)}' cannot be read: {describe_error(error)}."
+        ) from None
+
+
+def read_shebang(filepath: Path) -> set[str]:
+    """Read the names of the programs in the shebang of a script.
+
+    Args:
+        filepath: The path of the file.
+
+    Returns:
+        The names without directories and versions, such as 'env' and 'python'.
+        Empty if there is no shebang or the file cannot be read.
+    """
+    try:
+        with filepath.open("rb") as file:
+            first_line = file.readline(256)
+    except OSError:
+        return set()
+
+    if not first_line.startswith(b"#!"):
+        return set()
+
+    return {
+        word.rpartition("/")[2].rstrip("0123456789.")
+        for word in first_line[2:].decode(errors="replace").split()
+    }
 
 
 def write(filepath: Path, content: str | bytes, verb: str, note: str = "") -> None:
     """Write the file, creating its directory.
 
-    Prints a line with the verb, the path relative to the current directory and the
+    Prints a sentence with the verb, the path relative to the current directory and the
     note.
 
     Args:
         filepath: File to write.
         content: Bytes, or text to write as UTF-8.
-        verb: Word starting the printed line, such as "Created".
-        note: Text appended to the printed line.
+        verb: Word starting the printed sentence, such as 'Created'.
+        note: Text to print after the path, without a period.
 
     Raises:
         Error: If the directory or the file cannot be written.
@@ -61,6 +90,8 @@ def write(filepath: Path, content: str | bytes, verb: str, note: str = "") -> No
         else:
             filepath.write_text(content, encoding="utf-8")
     except OSError as error:
-        raise Error(f"{os.path.relpath(filepath)}: {describe_error(error)}") from None
+        raise Error(
+            f"'{os.path.relpath(filepath)}' cannot be written: {describe_error(error)}."
+        ) from None
 
-    print(f"{verb} {os.path.relpath(filepath)}{note}")
+    print(f"{verb} '{os.path.relpath(filepath)}'{note}.")
