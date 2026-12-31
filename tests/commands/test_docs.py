@@ -6,7 +6,7 @@ import re
 import unittest
 from pathlib import Path
 
-from tests.support import PROGRAM_NAME, REPOSITORY_ROOT, CliTestCase
+from tests.support import INSTALL_PREFIX, PROGRAM_NAME, REPOSITORY_ROOT, CliTestCase
 
 CONTRIBUTING_DIRECTORY = REPOSITORY_ROOT / "contributing"
 # The topics of the repository, which the package must ship.
@@ -24,7 +24,7 @@ MARKDOWN_LINK_SYNTAX = re.compile(
     r"\]\(|\]\[|^\[[^\]]+\]:|<https?://|<!-- docs:", re.MULTILINE
 )
 DOCS_COMMAND_TARGET = re.compile(rf"\({PROGRAM_NAME} docs ([^)]+)\)")
-INSTALLED_FILE_TARGET = re.compile(rf"\((/opt/{PROGRAM_NAME}/[^)]+)\)")
+INSTALLED_FILE_TARGET = re.compile(rf"\(({INSTALL_PREFIX}/[^)]+)\)")
 
 
 class DocsTest(CliTestCase):

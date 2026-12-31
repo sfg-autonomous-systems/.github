@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import importlib
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -21,9 +23,18 @@ else:
         return method
 
 
-PROGRAM_NAME = "sfg-contribution-tooling"
+# Not taken from the constants of the package, as it is needed to find them.
+# Configuration files also rely on this exact path.
 INSTALL_PREFIX = Path("/opt/sfg-contribution-tooling")
-CONFIG_DIRECTORY = INSTALL_PREFIX / "share" / "config"
+
+# The installed package is not on the module search path, so it is imported from its
+# installation directory.
+sys.path.insert(0, str(INSTALL_PREFIX / "lib"))
+constants = importlib.import_module("sfg_contribution_tooling.constants")
+
+PROGRAM_NAME: str = constants.PROGRAM_NAME
+BINARY_DIRECTORY: Path = constants.BINARY_DIRECTORY
+CONFIG_DIRECTORY: Path = constants.CONFIG_DIRECTORY
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 
 

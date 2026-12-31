@@ -4,17 +4,13 @@ from __future__ import annotations
 
 import importlib
 import json
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
 
-from tests.support import INSTALL_PREFIX, override
+from tests.support import override
 
-# The installed package is not on the module search path, so it is imported from its
-# installation directory.
-sys.path.insert(0, str(INSTALL_PREFIX / "lib"))
 errors = importlib.import_module("sfg_contribution_tooling.errors")
 language_setups = importlib.import_module("sfg_contribution_tooling.language_setups")
 merge_strategy = importlib.import_module(
