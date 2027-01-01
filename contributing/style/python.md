@@ -29,5 +29,5 @@ class AgentRegistry:
   4. Dunder methods.
   5. Methods.
 - Use the following order for scopes: public, private.
-- Within each scope, order methods by static methods, class methods and instance methods.
+- Within each scope, declare static methods first, then class methods, then instance methods.
 - Deviate only if necessary.

@@ -54,14 +54,14 @@ private:
 ## Class/Struct Declaration Order
 
 - Order members by scope first, then by category.
-- Use the following order for scopes: `public`, `protected`, `private`. Use each scope exactly once.
+- Use the following order for scopes: `public`, `protected`, `private`. Use each scope at most once.
 - Use the following order for categories:
-  1. Types, aliases, or nested declarations (`typedef`, `using`, `enum`, `struct`, ...).
+  1. Nested types (`class`, `struct`, `enum`, `using`, ...).
   2. Static constants (`static constexpr`, `static const`).
   3. Constructors, assignment operators, and destructors.
-  4. Methods (member functions).
-  5. Member variables (fields).
-- Within each scope, order methods and member variables by static members and instance members.
+  4. Methods.
+  5. Member variables.
+- Within each scope, declare static methods and member variables before instance ones.
 - Declare friends before the first scope.
 - Deviate only if necessary.
 
