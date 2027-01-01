@@ -53,9 +53,9 @@ private:
 
 ## Class/Struct Declaration Order
 
-- Use each scope exactly once per class/struct.
-- Order `public` before `protected`, and `protected` before `private`.
-- Within each scope block, elements should appear in the following order:
+- Order members by scope first, then by category.
+- Use the following order for scopes: `public`, `protected`, `private`. Use each scope exactly once.
+- Use the following order for categories:
   1. Types, aliases, or nested declarations (`typedef`, `using`, `enum`, `struct`, ...).
   2. Constructors, assignment operators, and destructors.
   3. Methods (member functions).
