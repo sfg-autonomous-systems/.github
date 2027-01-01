@@ -12,10 +12,6 @@ from sfg_contribution_tooling.compatibility import override
 class Command(abc.ABC):
     """A command of the command line interface with its arguments and help."""
 
-    NAME: ClassVar[str]
-    HELP: ClassVar[str]
-    DESCRIPTION: ClassVar[str]
-
     class HelpFormatter(argparse.RawDescriptionHelpFormatter):
         """Keeps the line breaks of descriptions, which are written for 80 columns.
 
@@ -33,6 +29,10 @@ class Command(abc.ABC):
             # Like argparse, but keeps names such as 'github-actions' on one line.
             text = self._whitespace_matcher.sub(" ", text).strip()
             return textwrap.wrap(text, width, break_on_hyphens=False)
+
+    NAME: ClassVar[str]
+    HELP: ClassVar[str]
+    DESCRIPTION: ClassVar[str]
 
     @abc.abstractmethod
     def run(self, args: argparse.Namespace) -> int:

@@ -19,10 +19,11 @@ if TYPE_CHECKING:
 class Ruff(Tool):
     """Lints and formats Python."""
 
+    NAME = "ruff"
+
     _CHECK_COMMAND: ClassVar[str] = "ruff check"
     _FORMAT_COMMAND: ClassVar[str] = "ruff format"
 
-    NAME = "ruff"
     # The formatter runs last, as the fixes of the linter can need formatting.
     COMMANDS: ClassVar[dict[str, set[Tool.Scope]]] = {
         _CHECK_COMMAND: {Tool.Scope.Lint},

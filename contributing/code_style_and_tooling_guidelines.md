@@ -27,6 +27,11 @@ if not pins:
     sys.exit(1)
 ```
 
+### Tests
+
+- Name a test after the behavior it checks. Start with the subject, followed by a verb.
+- Follow the case convention of the respective language.
+
 ## Tooling & Editor Configuration
 
 We use **[Visual Studio Code](https://code.visualstudio.com/)** as our primary IDE. To ensure everyone's code is formatted identically and automatically upon saving, you must set up the tools and editor as described below.
