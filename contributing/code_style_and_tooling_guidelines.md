@@ -27,6 +27,24 @@ if not pins:
     sys.exit(1)
 ```
 
+### Tests
+
+- Name a test after the behavior it checks. Start with the subject, followed by a verb.
+- Use `test_<subject>_<verb>_...` in Python.
+- Use `<Subject><Verb>...` in `PascalCase` for GoogleTest, as its test names must not contain underscores.
+
+#### Example
+
+```python
+def test_symlinks_are_kept() -> None: ...
+def test_update_replaces_setting_without_marker() -> None: ...
+```
+
+```cpp
+TEST(RosFqnBuilderTest, DisallowedResourcesAreRejected)
+TEST(RosFqnBuilderTest, ErrorMessageListsAllowedResources)
+```
+
 ## Tooling & Editor Configuration
 
 We use **[Visual Studio Code](https://code.visualstudio.com/)** as our primary IDE. To ensure everyone's code is formatted identically and automatically upon saving, you must set up the tools and editor as described below.
