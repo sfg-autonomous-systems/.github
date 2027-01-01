@@ -57,9 +57,13 @@ private:
 - Use the following order for scopes: `public`, `protected`, `private`. Use each scope exactly once.
 - Use the following order for categories:
   1. Types, aliases, or nested declarations (`typedef`, `using`, `enum`, `struct`, ...).
-  2. Constructors, assignment operators, and destructors.
-  3. Methods (member functions).
-  4. Member variables (fields).
+  2. Static constants (`static constexpr`, `static const`).
+  3. Constructors, assignment operators, and destructors.
+  4. Methods (member functions).
+  5. Member variables (fields).
+- Within each scope, order methods and member variables by static members and instance members.
+- Declare friends before the first scope.
+- Deviate only if necessary.
 
 ## Other Remarks
 

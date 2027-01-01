@@ -30,4 +30,4 @@ class AgentRegistry:
   5. Methods.
 - Use the following order for scopes: public, private.
 - Within each scope, order methods by static methods, class methods and instance methods.
-- Deviate only if a definition needs a name that would otherwise be declared later.
+- Deviate only if necessary.
