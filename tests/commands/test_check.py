@@ -752,7 +752,7 @@ class CheckPathsTest(CheckTestCase):
         self.assert_checked(expected=["", "a/", "a/b/"])
         self.assert_checked("a", expected=["a/", "a/b/"])
 
-    def test_special_characters_in_paths(self) -> None:
+    def test_special_characters_in_paths_are_supported(self) -> None:
         """Characters with a meaning in patterns can be in excluded and passed paths."""
         name = "!a [b]{c},d+e"
         self.write_samples_to(f"{name}/")
